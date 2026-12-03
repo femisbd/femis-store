@@ -2,6 +2,8 @@
 
 import { useSettings } from "@/components/cart-context";
 import { useState } from "react";
+import { whatsappLink } from "@/lib/config";
+import { demoMode, WC_URL } from "@/lib/store";
 import { Shell } from "@/components/Shell";
 
 type Step = { title: string; when: string; state: "done" | "now" | "next" };
@@ -21,7 +23,13 @@ export default function TrackPage() {
     setError("");
     setLoading(true);
     try {
-      const res = await fetch(`/api/track?q=${encodeURIComponent(q.trim())}`);
+      if (demoMode) {
+        // No order system connected yet: hand the customer to WhatsApp with the number filled in.
+        window.open(whatsappLink(config, `Hello FEMIS, I want to track my order. My number / order: ${q.trim()}`), "_blank", "noopener");
+        return;
+      }
+      // TODO (backend step): order status lookup through the WordPress backend.
+      const res = await fetch(`${WC_URL}/wp-json/femis/v1/track?q=${encodeURIComponent(q.trim())}`);
       if (!res.ok) throw new Error();
       setResult(await res.json());
     } catch {

@@ -27,6 +27,8 @@ export type Product = {
   preorder?: { shipDays: string; advance: number }; // advance 0 = no advance needed
   pairsWith?: string; // slug of the "Complete the look" product
   bestseller?: boolean;
+  wcId?: number; // WooCommerce product id (used at checkout)
+  variations?: { id: number; attributes: { name: string; value: string }[] }[];
 };
 
 const SHOE_SIZES = ["36", "37", "38", "39", "40"];
