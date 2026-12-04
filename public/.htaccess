@@ -3,6 +3,8 @@
 # Always use HTTPS.
 RewriteEngine On
 RewriteCond %{HTTPS} !=on
+# Let the free SSL check (AutoSSL / Let's Encrypt) reach its files over plain http.
+RewriteCond %{REQUEST_URI} !^/\.well-known/
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # Unknown addresses show the site's own 404 page.
