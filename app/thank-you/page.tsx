@@ -7,7 +7,7 @@ import { track } from "@/lib/pixel";
 import { Shell } from "@/components/Shell";
 import { taka } from "@/lib/config";
 
-type Saved = { id: string; totals: { total: number; advance: number; onDelivery: number } };
+type Saved = { id: string; demo?: boolean; totals: { total: number; advance: number; onDelivery: number } };
 const FIRED = "femis-purchase-fired";
 
 export default function ThankYouPage() {
@@ -21,7 +21,7 @@ export default function ThankYouPage() {
       setOrder(o);
       // In "placed" mode the browser also sends Purchase, with the order number as the shared event id,
       // so Meta counts the browser and server events once.
-      if (capiPurchaseOn === "placed" && sessionStorage.getItem(FIRED) !== o.id) {
+      if (!o.demo && capiPurchaseOn === "placed" && sessionStorage.getItem(FIRED) !== o.id) {
         track("Purchase", { value: o.totals.total, currency: "BDT" }, o.id);
         sessionStorage.setItem(FIRED, o.id);
       }
@@ -34,6 +34,9 @@ export default function ThankYouPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
           <span className="dot" style={{ width: 18, height: 18 }} aria-hidden="true" />
           <h1 className="h1">Thank you. Your order is placed.</h1>
+          {order?.demo && (
+            <div className="notice" role="note">Preview only: the shop is not connected to the order system yet, so this order was not sent. Nothing was charged.</div>
+          )}
           {order && (
             <span style={{ fontSize: 18, color: "var(--body)" }}>
               Order number <strong style={{ fontWeight: 500, color: "var(--navy)" }}>{order.id}</strong> · {taka(order.totals.onDelivery)} to pay on delivery

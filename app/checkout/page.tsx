@@ -10,7 +10,7 @@ import { FreeDeliveryBar } from "@/components/FreeDeliveryBar";
 import { Photo } from "@/components/Photo";
 import { taka, whatsappLink, type Area } from "@/lib/config";
 import { isBdMobile, totals, validateOrder, type Coupon, type OrderRequest } from "@/lib/order";
-import { publicRpc } from "@/lib/public-db";
+import { checkCoupon, placeOrder, saveIncompleteCheckout, storeFeatures } from "@/lib/store";
 
 export default function CheckoutPage() {
   const config = useSettings();
@@ -35,11 +35,11 @@ export default function CheckoutPage() {
     if (!code) return;
     setChecking(true);
     setCouponMsg("");
-    const r = await publicRpc<{ ok: boolean; message?: string } & Coupon>("check_coupon", { p_code: code, p_subtotal: t.subtotal, p_phone: form.phone.replace(/[\s-]/g, "") });
+    const r = await checkCoupon(code, t.subtotal, form.phone.replace(/[\s-]/g, ""));
     setChecking(false);
     if (!r) return setCouponMsg("Could not check the code. Try again.");
     if (!r.ok) return setCouponMsg(r.message ?? "This code is not valid.");
-    setCoupon({ code: r.code, kind: r.kind, value: r.value, max_discount: r.max_discount, min_subtotal: r.min_subtotal });
+    setCoupon({ code: r.code ?? code, kind: r.kind ?? "fixed", value: r.value ?? 0, max_discount: r.max_discount ?? 0, min_subtotal: r.min_subtotal ?? 0 });
     setErrors((e) => { const { coupon: _drop, ...rest } = e; return rest; });
   }
 
@@ -55,11 +55,9 @@ export default function CheckoutPage() {
       } catch {
         return;
       }
-      publicRpc("save_checkout_draft", {
-        p: {
-          id: draftId, phone: form.phone.replace(/[\s-]/g, ""), name: form.name, address: form.address, area,
-          lines: cart.lines.map(({ slug, colour, size, qty }) => ({ slug, colour, size, qty })),
-        },
+      saveIncompleteCheckout({
+        id: draftId, phone: form.phone.replace(/[\s-]/g, ""), name: form.name, address: form.address, area,
+        lines: cart.lines.map(({ slug, colour, size, qty }) => ({ slug, colour, size, qty })),
       });
     }, 1500);
     return () => clearTimeout(id);
@@ -83,7 +81,6 @@ export default function CheckoutPage() {
       coupon: coupon && !couponBelowMin ? coupon.code : "",
       lines: cart.lines.map(({ slug, colour, size, qty }) => ({ slug, colour, size, qty })),
     };
-    const body = { ...payload, tracking: attribution() };
     const found = validateOrder(payload, cart.lines, t);
     setErrors(found);
     if (Object.keys(found).length) {
@@ -93,10 +90,14 @@ export default function CheckoutPage() {
     }
     setSending(true);
     try {
-      const res = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const data = await res.json();
+      const data = await placeOrder({
+        ...payload,
+        lines: cart.lines.map(({ slug, colour, size, qty, product }) => ({ slug, colour, size, qty, wcId: product.wcId })),
+        totals: t,
+        tracking: attribution(),
+      });
       if (!data.ok) {
-        const errs = data.errors ?? { form: "Something went wrong. Please try again." };
+        const errs = { ...data.errors };
         if (errs.coupon) {
           setCoupon(null);
           setCouponOpen(true);
@@ -206,7 +207,7 @@ export default function CheckoutPage() {
                       </span>
                       <button type="button" className="link-btn" onClick={() => { setCoupon(null); setCouponInput(""); setCouponMsg(""); }}>Remove</button>
                     </div>
-                  ) : couponOpen ? (
+                  ) : !storeFeatures.coupons ? null : couponOpen ? (
                     <div className="field">
                       <label htmlFor="coupon">Coupon code</label>
                       <div className="coupon-row">

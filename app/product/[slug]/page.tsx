@@ -8,13 +8,12 @@ import { Shell } from "@/components/Shell";
 import { getCatalog } from "@/lib/catalog";
 import { findProduct, isAvailable } from "@/lib/products";
 
-// New products added in the admin get their page built on the first visit, then served as a fast static page.
-export const ensureStatic = "navigation";
+// Every page is built ahead of time; a new product appears after the next build.
+export const dynamicParams = false;
 
 export async function generateStaticParams() {
   const { products } = await getCatalog();
-  // At least one entry is required at build time, even before any product exists.
-  return products.length ? products.map((p) => ({ slug: p.slug })) : [{ slug: "coming-soon" }];
+  return products.map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata(props: PageProps<"/product/[slug]">): Promise<Metadata> {

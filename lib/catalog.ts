@@ -1,84 +1,114 @@
-import { cacheLife, cacheTag } from "next/cache";
 import { defaultSettings, type Settings } from "./config";
-import { sampleCatalog, type Catalog, type Category, type Product } from "./products";
+import { categories as knownCategories, sampleCatalog, type Catalog, type Category, type Product } from "./products";
 
-// Loads categories and visible products from the database.
-// Cached for speed and refreshed every minute, and immediately after the owner saves a product.
-type ProductRow = {
-  slug: string; name: string; category_slug: string; price: number; colours: string[]; sizes: string[];
-  images: string[]; details: string; stock: number; is_preorder: boolean; preorder_ship_days: string | null;
-  preorder_advance: number; pairs_with: string | null; bestseller: boolean;
+// The catalogue is read ONCE, when the site is built, and baked into plain HTML files.
+// Source: the WooCommerce Store API of the store's WordPress backend (public, read-only, no key needed).
+// Set WC_URL (for example https://admin.femisbd.com) in the build settings. Without it the site
+// builds with the sample products, so the design can be checked before the backend exists.
+//
+// How the owner fills a product in WooCommerce so the site understands it:
+//   Category          one of: Party Clutch, Bridal Clutch, Embroidery Clutch, Purse, Heels, Slippers, Sneakers
+//   Attribute "Colour"     the colour choices (one per value)
+//   Attribute "Size"       shoe sizes (shoes only)
+//   Tag "pre-order"        marks a pre-order piece
+//   Attribute "Ship days"  pre-order delivery time, e.g. 15–20
+//   Attribute "Advance"    pre-order advance in taka, e.g. 500 (0 or empty = no advance)
+//   Attribute "Pairs with" slug of the "Complete the look" product
+//   Tag "bestseller"       shows the piece on the home page
+
+const WC_URL = (process.env.WC_URL ?? "").replace(/\/+$/, "");
+
+type WcTerm = { id: number; name: string; slug: string };
+type WcAttribute = { name: string; taxonomy: string | null; terms: WcTerm[] };
+type WcProduct = {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  short_description: string;
+  prices: { price: string; regular_price: string; currency_minor_unit: number };
+  images: { src: string; thumbnail: string; alt: string }[];
+  categories: WcTerm[];
+  tags: WcTerm[];
+  attributes: WcAttribute[];
+  variations: { id: number; attributes: { name: string; value: string }[] }[];
+  is_in_stock: boolean;
+  is_purchasable: boolean;
+  low_stock_remaining: number | null;
+  add_to_cart: { maximum: number };
 };
-type CategoryRow = { slug: string; name: string; grp: Category["group"] };
+type WcCategory = { id: number; name: string; slug: string; parent: number; count: number };
 
-export async function getCatalog(): Promise<Catalog> {
-  "use cache";
-  cacheTag("catalog");
-  cacheLife("minutes");
-
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return sampleCatalog; // demo mode
-
-  const get = async <T,>(path: string): Promise<T> => {
-    const res = await fetch(`${url}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
-    if (!res.ok) throw new Error(`Could not load ${path}: ${res.status}`);
-    return res.json() as Promise<T>;
-  };
-  const [cats, rows] = await Promise.all([
-    get<CategoryRow[]>("categories?select=slug,name,grp&order=sort"),
-    get<ProductRow[]>("products?select=slug,name,category_slug,price,colours,sizes,images,details,stock,is_preorder,preorder_ship_days,preorder_advance,pairs_with,bestseller&active=eq.true&order=sort,created_at"),
-  ]);
-
-  const categories: Category[] = cats.map((c) => ({ slug: c.slug, name: c.name, group: c.grp }));
-  const name = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? "";
-  const products: Product[] = rows.map((r) => ({
-    slug: r.slug,
-    name: r.name,
-    category: r.category_slug,
-    categoryName: name(r.category_slug),
-    price: r.price,
-    colours: r.colours.length ? r.colours : ["One colour"],
-    sizes: r.sizes.length ? r.sizes : undefined,
-    images: r.images,
-    details: r.details,
-    stock: r.stock,
-    preorder: r.is_preorder ? { shipDays: r.preorder_ship_days ?? "", advance: r.preorder_advance } : undefined,
-    pairsWith: r.pairs_with ?? undefined,
-    bestseller: r.bestseller,
-  }));
-  return { categories, products };
+async function getAll<T>(path: string): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const sep = path.includes("?") ? "&" : "?";
+    const res = await fetch(`${WC_URL}/wp-json/wc/store/v1/${path}${sep}per_page=100&page=${page}`);
+    if (!res.ok) throw new Error(`Could not load ${path} from WooCommerce: ${res.status}`);
+    const rows = (await res.json()) as T[];
+    out.push(...rows);
+    const pages = Number(res.headers.get("x-wp-totalpages") ?? "1");
+    if (page >= pages || rows.length === 0) break;
+  }
+  return out;
 }
 
-type SettingsRow = {
-  delivery_inside: number; delivery_outside: number; free_delivery_over: number; addon_enabled: boolean; addon_name: string;
-  addon_note: string; addon_price: number; bkash_number: string; whatsapp_number: string; exchange_line: string;
-  policy_text: string; facebook_url: string; instagram_url: string; capi_purchase_on?: "placed" | "confirmed";
-};
+const attr = (p: WcProduct, name: string) =>
+  p.attributes.find((a) => a.name.trim().toLowerCase() === name)?.terms.map((t) => t.name.trim()).filter(Boolean) ?? [];
+const hasTag = (p: WcProduct, slug: string) => p.tags.some((t) => t.slug === slug);
+const plain = (html: string) =>
+  html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
 
-// Store settings from the database (edited in the admin Settings tab). Cached like the catalogue.
-export async function getSettings(): Promise<Settings> {
-  "use cache";
-  cacheTag("catalog");
-  cacheLife("minutes");
-
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return defaultSettings; // demo mode
-  const res = await fetch(`${url}/rest/v1/settings?select=*&id=eq.1`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
-  if (!res.ok) throw new Error(`Could not load settings: ${res.status}`);
-  const r = ((await res.json()) as SettingsRow[])[0];
-  if (!r) return defaultSettings;
+function toProduct(p: WcProduct, cats: Category[]): Product | undefined {
+  const cat = p.categories.map((c) => cats.find((k) => k.slug === c.slug)).find(Boolean);
+  if (!cat) return undefined; // not in one of the shop's categories
+  const minor = p.prices.currency_minor_unit ?? 0;
+  const price = Math.round(Number(p.prices.price) / 10 ** minor);
+  const pre = hasTag(p, "pre-order");
+  const advance = Number(attr(p, "advance")[0] ?? 0) || 0;
+  // The Store API only tells the exact count when stock is low; otherwise say "in stock" without a number.
+  const stock = !p.is_in_stock ? 0 : p.low_stock_remaining ?? Math.max(10, Math.min(p.add_to_cart?.maximum ?? 10, 99));
+  const colours = attr(p, "colour");
+  const sizes = attr(p, "size");
   return {
-    ...defaultSettings,
-    whatsappNumber: r.whatsapp_number ?? "",
-    bkashNumber: r.bkash_number ?? "",
-    facebookUrl: r.facebook_url ?? "",
-    instagramUrl: r.instagram_url ?? "",
-    delivery: { insideDhaka: r.delivery_inside, outsideDhaka: r.delivery_outside, freeOver: r.free_delivery_over },
-    addOn: { enabled: r.addon_enabled ?? true, name: r.addon_name, note: r.addon_note ?? "", price: r.addon_price },
-    exchangeLine: r.exchange_line ?? "",
-    policyText: r.policy_text ?? "",
-    capiPurchaseOn: r.capi_purchase_on === "placed" ? "placed" : "confirmed",
+    slug: p.slug,
+    name: p.name,
+    category: cat.slug,
+    categoryName: cat.name,
+    price,
+    colours: colours.length ? colours : ["One colour"],
+    sizes: sizes.length ? sizes : undefined,
+    images: p.images.map((i) => i.src),
+    details: plain(p.short_description || p.description),
+    stock,
+    preorder: pre ? { shipDays: attr(p, "ship days")[0] ?? "", advance } : undefined,
+    pairsWith: attr(p, "pairs with")[0],
+    bestseller: hasTag(p, "bestseller"),
+    wcId: p.id,
+    variations: p.variations.map((v) => ({ id: v.id, attributes: v.attributes })),
   };
+}
+
+let cached: Promise<Catalog> | undefined;
+
+export function getCatalog(): Promise<Catalog> {
+  if (!WC_URL) return Promise.resolve(sampleCatalog); // demo mode
+  cached ??= (async () => {
+    const [wcCats, wcProducts] = await Promise.all([getAll<WcCategory>("products/categories"), getAll<WcProduct>("products")]);
+    // Keep the shop's own category order and grouping; take names from WooCommerce.
+    const categories: Category[] = knownCategories
+      .map((k) => {
+        const found = wcCats.find((c) => c.slug === k.slug);
+        return found ? { ...k, name: found.name } : undefined;
+      })
+      .filter((c): c is Category => !!c);
+    const products = wcProducts.filter((p) => p.is_purchasable).map((p) => toProduct(p, categories)).filter((p): p is Product => !!p);
+    return { categories, products };
+  })();
+  return cached;
+}
+
+// Store settings live in lib/config.ts (delivery charges, add-on, numbers, policy text).
+export async function getSettings(): Promise<Settings> {
+  return defaultSettings;
 }
