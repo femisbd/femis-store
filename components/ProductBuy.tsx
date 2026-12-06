@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/pixel";
-import { taka, whatsappLink } from "@/lib/config";
+import { deliverySummary, taka, whatsappLink } from "@/lib/config";
 import type { Product } from "@/lib/products";
 import { useCart, useSettings } from "./cart-context";
 import { Photo } from "./Photo";
@@ -142,7 +142,7 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
 
       <div className="acc">
         <details open><summary>Details</summary><p>{product.details}</p></details>
-        <details><summary>Delivery</summary><p>{taka(config.delivery.insideDhaka)} inside Dhaka city and {taka(config.delivery.outsideDhaka)} outside Dhaka city, sent by courier with a tracking link. Free delivery on orders over {taka(config.delivery.freeOver)}.</p></details>
+        <details><summary>Delivery</summary><p>{deliverySummary(config)}, sent by courier with a tracking link. Free delivery on orders over {taka(config.delivery.freeOver)}.</p></details>
         <details><summary>Exchange and refund</summary><p>{config.exchangeLine} <Link href="/policy">Read the full policy</Link></p></details>
       </div>
 

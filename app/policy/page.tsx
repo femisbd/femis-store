@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Shell } from "@/components/Shell";
 import { getSettings } from "@/lib/catalog";
-import { taka } from "@/lib/config";
+import { deliverySummary, taka } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Exchange and refund policy" };
 
@@ -19,7 +19,7 @@ export default async function PolicyPage() {
         <div>
           <h2 className="h2" style={{ fontSize: 32, paddingBottom: 12 }}>Delivery</h2>
           <p style={{ lineHeight: 1.7, color: "var(--body)", fontSize: 17 }}>
-            {taka(s.delivery.insideDhaka)} inside Dhaka city and {taka(s.delivery.outsideDhaka)} outside Dhaka city.
+            {deliverySummary(s)}.
             {s.delivery.freeOver > 0 ? ` Free delivery on orders over ${taka(s.delivery.freeOver)}.` : ""}
           </p>
         </div>

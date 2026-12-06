@@ -1,4 +1,4 @@
-import { deliveryCharge, type Area, type Settings } from "./config";
+import { AREAS, deliveryCharge, type Area, type Settings } from "./config";
 import { findProduct, type Product } from "./products";
 
 export type CartLine = { slug: string; colour: string; size?: string; qty: number };
@@ -76,7 +76,7 @@ export function validateOrder(o: OrderRequest, lines: DetailedLine[], t: Totals)
   if (!o.name || o.name.trim().length < 2) e.name = "Please enter your full name.";
   if (!o.phone || !isBdMobile(o.phone)) e.phone = "Enter an 11-digit mobile number starting with 01.";
   if (!o.address || o.address.trim().length < 10) e.address = "Please enter your full address with area and district.";
-  if (o.area !== "inside" && o.area !== "outside") e.area = "Choose a delivery area.";
+  if (!AREAS.includes(o.area)) e.area = "Choose a delivery area.";
   if (!lines.length) e.lines = "Your cart is empty.";
   if (t.advance > 0 && (!o.trxId || o.trxId.trim().length < 6)) e.trxId = "Enter the bKash transaction ID for the advance.";
   return e;

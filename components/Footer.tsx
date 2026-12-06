@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useSettings } from "./cart-context";
+import { deliverySummary } from "@/lib/config";
 
 export function Footer() {
   const config = useSettings();
@@ -25,7 +26,7 @@ export function Footer() {
             <span className="footer-head">Help</span>
             <Link href="/track">Track your order</Link>
             <Link href="/policy">Exchange and refund policy</Link>
-            <span>Delivery: ৳{config.delivery.insideDhaka} inside Dhaka city, ৳{config.delivery.outsideDhaka} outside</span>
+            <span>Delivery: {deliverySummary(config)}</span>
           </nav>
           {(config.whatsappNumber || config.facebookUrl || config.instagramUrl) && (
             <div className="footer-col">

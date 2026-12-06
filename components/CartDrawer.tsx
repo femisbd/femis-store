@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { taka } from "@/lib/config";
+import { deliverySummary, taka } from "@/lib/config";
 import { useCart, useSettings } from "./cart-context";
 import { FreeDeliveryBar } from "./FreeDeliveryBar";
 import { Photo } from "./Photo";
@@ -93,7 +93,7 @@ export function CartDrawer() {
 
             <div className="drawer-foot">
               <div className="row-between big"><span>Subtotal</span><span>{taka(cart.subtotal)}</span></div>
-              <span className="muted small">Delivery is added at checkout: ৳{config.delivery.insideDhaka} inside Dhaka city, ৳{config.delivery.outsideDhaka} outside.</span>
+              <span className="muted small">Delivery is added at checkout: {deliverySummary(config)}.</span>
               <Link href="/checkout" className="btn" onClick={cart.close}>Checkout · Cash on delivery</Link>
               <button className="link-btn caps center" onClick={cart.close}>Continue shopping</button>
             </div>

@@ -1,5 +1,5 @@
-// Store settings. The real values are edited in the admin panel (Settings tab) and stored in the database.
-// The defaults below are used only in demo mode or if the database cannot be reached.
+// Store settings, built into the site. To change them, edit this file (or ask Claude) and the site rebuilds.
+// The delivery charges here must match the FEMIS bridge plugin in WordPress, which charges the real order.
 export type Settings = {
   brand: string;
   domain: string;
@@ -7,7 +7,7 @@ export type Settings = {
   bkashNumber: string;
   facebookUrl: string;
   instagramUrl: string;
-  delivery: { insideDhaka: number; outsideDhaka: number; freeOver: number };
+  delivery: { areas: DeliveryArea[]; freeOver: number };
   addOn: { enabled: boolean; name: string; note: string; price: number };
   exchangeLine: string; // one-line promise shown near the order button
   policyText: string; // full exchange and refund policy page
@@ -21,19 +21,31 @@ export const defaultSettings: Settings = {
   bkashNumber: "",
   facebookUrl: "",
   instagramUrl: "",
-  delivery: { insideDhaka: 80, outsideDhaka: 150, freeOver: 3000 },
+  delivery: {
+    areas: [
+      { id: "khulna", label: "Inside Khulna city", bn: "খুলনা সিটির ভিতরে", charge: 80 },
+      { id: "dhaka", label: "Inside Dhaka city", bn: "ঢাকা সিটির ভিতরে", charge: 130 },
+      { id: "outside", label: "Outside Dhaka city", bn: "ঢাকা সিটির বাইরে", charge: 150 },
+    ],
+    freeOver: 3000,
+  },
   addOn: { enabled: true, name: "Gift box", note: "Arrives in the same parcel.", price: 200 },
   exchangeLine: "",
   policyText: "",
   capiPurchaseOn: "confirmed",
 };
 
-export type Area = "inside" | "outside";
+export type Area = "khulna" | "dhaka" | "outside";
+export type DeliveryArea = { id: Area; label: string; bn: string; charge: number };
+export const AREAS: Area[] = ["khulna", "dhaka", "outside"];
 
 export function deliveryCharge(s: Settings, area: Area, subtotal: number): number {
   if (s.delivery.freeOver > 0 && subtotal >= s.delivery.freeOver) return 0;
-  return area === "inside" ? s.delivery.insideDhaka : s.delivery.outsideDhaka;
+  return s.delivery.areas.find((a) => a.id === area)?.charge ?? Math.max(...s.delivery.areas.map((a) => a.charge));
 }
+
+// "৳80 inside Khulna city, ৳130 inside Dhaka city, ৳150 outside Dhaka city"
+export const deliverySummary = (s: Settings) => s.delivery.areas.map((a) => `${taka(a.charge)} ${a.label.toLowerCase()}`).join(", ");
 
 export function whatsappLink(s: Settings, message: string): string {
   const base = s.whatsappNumber ? `https://wa.me/88${s.whatsappNumber}` : "https://wa.me/";

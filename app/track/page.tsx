@@ -2,18 +2,15 @@
 
 import { useSettings } from "@/components/cart-context";
 import { useState } from "react";
-import { whatsappLink } from "@/lib/config";
-import { demoMode, WC_URL } from "@/lib/store";
+import { taka, whatsappLink } from "@/lib/config";
+import { demoMode, trackOrders, type TrackedOrder } from "@/lib/store";
 import { Shell } from "@/components/Shell";
 
-type Step = { title: string; when: string; state: "done" | "now" | "next" };
-type Result = { found: false } | { found: true; orderId: string; courierCode: string | null; steps: Step[] };
-const TAG = { done: "Done", now: "Now", next: "Next" };
 
 export default function TrackPage() {
   const config = useSettings();
   const [q, setQ] = useState("");
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<TrackedOrder[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,10 +25,7 @@ export default function TrackPage() {
         window.open(whatsappLink(config, `Hello FEMIS, I want to track my order. My number / order: ${q.trim()}`), "_blank", "noopener");
         return;
       }
-      // TODO (backend step): order status lookup through the WordPress backend.
-      const res = await fetch(`${WC_URL}/wp-json/femis/v1/track?q=${encodeURIComponent(q.trim())}`);
-      if (!res.ok) throw new Error();
-      setResult(await res.json());
+      setResult(await trackOrders(q.trim()));
     } catch {
       setError("We could not check right now. Please try again.");
     } finally {
@@ -56,26 +50,19 @@ export default function TrackPage() {
         </form>
 
         <div aria-live="polite">
-          {result && !result.found && (
+          {result && result.length === 0 && (
             <p style={{ color: "var(--body)" }}>We could not find an order with that number. Check the number and try again, or message us on WhatsApp{config.whatsappNumber ? ` ${config.whatsappNumber}` : ""}.</p>
           )}
-          {result && result.found && (
-            <div className="track-card">
+          {result?.map((o) => (
+            <div className="track-card" key={o.id} style={{ marginBottom: 16 }}>
               <div className="track-head">
-                <span className="serif">Order {result.orderId}</span>
-                {result.courierCode && <span className="muted small">Courier tracking code {result.courierCode}</span>}
+                <span className="serif">Order {o.id}</span>
+                <span className="muted small">{o.date} · {taka(o.total)}</span>
               </div>
-              <ol className="timeline">
-                {result.steps.map((s) => (
-                  <li key={s.title} className={s.state}>
-                    <span className="pt" aria-hidden="true" />
-                    <div className="grow"><span className="t">{s.title}</span><span className="muted small">{s.when}</span></div>
-                    <span className="tag">{TAG[s.state]}</span>
-                  </li>
-                ))}
-              </ol>
+              <p style={{ margin: "8px 0", fontSize: 17 }}><strong>{o.status}</strong></p>
+              <span className="muted small">{o.items.join(", ")}</span>
             </div>
-          )}
+          ))}
         </div>
       </section>
     </Shell>

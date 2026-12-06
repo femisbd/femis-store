@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Photo } from "@/components/Photo";
 import { ProductCard } from "@/components/ProductCard";
 import { Shell } from "@/components/Shell";
-import { taka } from "@/lib/config";
+import { deliverySummary, taka } from "@/lib/config";
 import { getCatalog, getSettings } from "@/lib/catalog";
 
 export default async function Home() {
@@ -73,7 +73,7 @@ export default async function Home() {
       </section>
 
       <section className="wrap trust">
-        <div><h3>Delivery across Bangladesh</h3><p>{taka(config.delivery.insideDhaka)} inside Dhaka city and {taka(config.delivery.outsideDhaka)} outside Dhaka city. Free over {taka(config.delivery.freeOver)}.</p></div>
+        <div><h3>Delivery across Bangladesh</h3><p>{deliverySummary(config)}. Free over {taka(config.delivery.freeOver)}.</p></div>
         <div><h3>Exchange and refund</h3><p>{config.exchangeLine || "Easy exchange if something is not right."} <Link href="/policy">Read the policy</Link></p></div>
         <div><h3>Order on WhatsApp</h3><p>Prefer to chat? Message us{config.whatsappNumber ? ` on ${config.whatsappNumber}` : ""} and we will place the order for you.</p></div>
       </section>

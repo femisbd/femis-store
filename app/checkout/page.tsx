@@ -17,7 +17,7 @@ export default function CheckoutPage() {
   const cart = useCart();
   const router = useRouter();
   const [form, setForm] = useState({ name: "", phone: "", address: "", note: "", trxId: "" });
-  const [area, setArea] = useState<Area>("inside");
+  const [area, setArea] = useState<Area>("outside");
   const [addOn, setAddOn] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
@@ -95,6 +95,13 @@ export default function CheckoutPage() {
         lines: cart.lines.map(({ slug, colour, size, qty, product }) => ({ slug, colour, size, qty, wcId: product.wcId })),
         totals: t,
         tracking: attribution(),
+        uid: (() => {
+          try {
+            return localStorage.getItem("femis-draft-id") || undefined;
+          } catch {
+            return undefined;
+          }
+        })(),
       });
       if (!data.ok) {
         const errs = { ...data.errors };
@@ -159,16 +166,13 @@ export default function CheckoutPage() {
 
               <fieldset>
                 <legend>2. Delivery area</legend>
-                <label className="radio">
-                  <input type="radio" name="area" checked={area === "inside"} onChange={() => setArea("inside")} />
-                  <span className="grow">Inside Dhaka city</span>
-                  <span>{config.delivery.freeOver > 0 && t.subtotal >= config.delivery.freeOver ? "Free" : taka(config.delivery.insideDhaka)}</span>
-                </label>
-                <label className="radio">
-                  <input type="radio" name="area" checked={area === "outside"} onChange={() => setArea("outside")} />
-                  <span className="grow">Outside Dhaka city</span>
-                  <span>{config.delivery.freeOver > 0 && t.subtotal >= config.delivery.freeOver ? "Free" : taka(config.delivery.outsideDhaka)}</span>
-                </label>
+                {config.delivery.areas.map((a) => (
+                  <label className="radio" key={a.id}>
+                    <input type="radio" name="area" checked={area === a.id} onChange={() => setArea(a.id)} />
+                    <span className="grow">{a.label} <span className="bn muted small">{a.bn}</span></span>
+                    <span>{config.delivery.freeOver > 0 && t.subtotal >= config.delivery.freeOver ? "Free" : taka(a.charge)}</span>
+                  </label>
+                ))}
               </fieldset>
 
               <fieldset>

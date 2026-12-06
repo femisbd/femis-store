@@ -2,9 +2,9 @@
 // placing an order, checking a coupon, and saving an unfinished checkout.
 //
 // The site is static (plain HTML on the shared hosting), so these calls go straight from the
-// customer's browser to the backend. Right now the backend is not connected yet, so the site runs
-// in DEMO MODE: orders are not sent anywhere and the thank-you page says so.
-// When WordPress + WooCommerce + Ecomdrive are ready, the WooCommerce parts below get filled in.
+// customer's browser to WordPress (admin.femisbd.com), where the "FEMIS Bridge" plugin
+// (wordpress/femis-bridge in this repo) re-checks prices and stock and creates the WooCommerce order.
+// Without NEXT_PUBLIC_WC_URL the site runs in DEMO MODE: orders are not sent anywhere.
 
 import type { CartLine, Coupon, Totals } from "./order";
 import type { Area } from "./config";
@@ -29,6 +29,7 @@ export type PlaceOrderInput = {
   lines: (CartLine & { wcId?: number })[];
   totals: Totals;
   tracking: Record<string, unknown>;
+  uid?: string; // same id as the unfinished-checkout record, so the two can be matched
 };
 
 export type PlacedOrder = { id: string; demo: boolean; totals: Pick<Totals, "total" | "advance" | "onDelivery"> };
@@ -40,8 +41,25 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     await new Promise((r) => setTimeout(r, 600));
     return { ok: true, order: { id: `DEMO-${Date.now().toString().slice(-5)}`, demo: true, totals } };
   }
-  // TODO (backend step): WooCommerce Store API checkout, plus the Ecomdrive fraud check.
-  return { ok: false, errors: { form: "Online ordering opens soon. Please order on WhatsApp for now." } };
+  const res = await fetch(`${WC_URL}/wp-json/femis/v1/order`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: input.name,
+      phone: input.phone,
+      address: input.address,
+      note: input.note,
+      trxId: input.trxId,
+      area: input.area,
+      addOn: input.addOn,
+      lines: input.lines.map(({ wcId, qty, colour, size }) => ({ wcId, qty, colour, size })),
+      tracking: input.tracking,
+      uid: input.uid,
+    }),
+  });
+  const data = (await res.json().catch(() => null)) as PlaceOrderResult | null;
+  if (!data) return { ok: false, errors: { form: "We could not send your order. Please try again." } };
+  return data;
 }
 
 export async function checkCoupon(_code: string, _subtotal: number, _phone: string): Promise<({ ok: boolean; message?: string } & Partial<Coupon>) | null> {
@@ -52,4 +70,13 @@ export async function checkCoupon(_code: string, _subtotal: number, _phone: stri
 export async function saveIncompleteCheckout(_draft: { id: string; phone: string; name: string; address: string; area: Area; lines: CartLine[] }) {
   if (!storeFeatures.incompleteOrders) return;
   // TODO (backend step): send to Ecomdrive's incomplete-order endpoint.
+}
+
+export type TrackedOrder = { id: string; status: string; date: string; total: number; items: string[] };
+
+export async function trackOrders(q: string): Promise<TrackedOrder[]> {
+  const res = await fetch(`${WC_URL}/wp-json/femis/v1/track?q=${encodeURIComponent(q)}`);
+  if (!res.ok) throw new Error("track failed");
+  const data = (await res.json()) as { ok: boolean; orders: TrackedOrder[] };
+  return data.orders ?? [];
 }

@@ -17,7 +17,7 @@ export function AnnouncementBar() {
   const { delivery } = useSettings();
   return (
     <div className="announce">
-      <span className="bn">ঢাকা সিটির ভিতরে ডেলিভারি ৳{bnDigits(delivery.insideDhaka)} · ঢাকা সিটির বাইরে ৳{bnDigits(delivery.outsideDhaka)}</span>
+      <span className="bn">ডেলিভারি {delivery.areas.map((a) => `${a.bn} ৳${bnDigits(a.charge)}`).join(" · ")}</span>
       {delivery.freeOver > 0 && <span>Free delivery over {taka(delivery.freeOver)}</span>}
     </div>
   );
