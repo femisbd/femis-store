@@ -17,10 +17,10 @@ export type Settings = {
 export const defaultSettings: Settings = {
   brand: "FEMIS",
   domain: "femisbd.com",
-  whatsappNumber: "",
-  bkashNumber: "",
-  facebookUrl: "",
-  instagramUrl: "",
+  whatsappNumber: "01944746256",
+  bkashNumber: "01824193404", // bKash personal, Send Money
+  facebookUrl: "https://www.facebook.com/femisbd",
+  instagramUrl: "https://www.instagram.com/femisbd",
   delivery: {
     areas: [
       { id: "khulna", label: "Inside Khulna city", bn: "খুলনা সিটির ভিতরে", charge: 80 },
