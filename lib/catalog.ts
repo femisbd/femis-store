@@ -39,12 +39,27 @@ type WcProduct = {
 };
 type WcCategory = { id: number; name: string; slug: string; parent: number; count: number };
 
+// The shared hosting sometimes answers slowly; try a few times before failing the build.
+async function fetchWithRetry(url: string, tries = 4): Promise<Response> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { "User-Agent": "FEMIS-site-build" } });
+      if (res.ok) return res;
+      last = new Error(`WooCommerce answered ${res.status} for ${url}`);
+    } catch (e) {
+      last = e;
+    }
+    await new Promise((r) => setTimeout(r, 5_000 * (i + 1)));
+  }
+  throw last;
+}
+
 async function getAll<T>(path: string): Promise<T[]> {
   const out: T[] = [];
   for (let page = 1; page <= 20; page++) {
     const sep = path.includes("?") ? "&" : "?";
-    const res = await fetch(`${WC_URL}/wp-json/wc/store/v1/${path}${sep}per_page=100&page=${page}`);
-    if (!res.ok) throw new Error(`Could not load ${path} from WooCommerce: ${res.status}`);
+    const res = await fetchWithRetry(`${WC_URL}/wp-json/wc/store/v1/${path}${sep}per_page=100&page=${page}`);
     const rows = (await res.json()) as T[];
     out.push(...rows);
     const pages = Number(res.headers.get("x-wp-totalpages") ?? "1");
