@@ -14,9 +14,10 @@ on:
   repository_dispatch:
     types: [products-changed] # can be sent by WordPress later, so product edits publish themselves
 
+# One upload at a time. A change made during an upload waits and runs right after it (never cut off midway).
 concurrency:
   group: deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FEMIS Bridge
  * Description: Lets the femisbd.com storefront place cash-on-delivery orders in WooCommerce and look up order status. Prices, stock and delivery charges are always worked out here, never trusted from the browser.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires Plugins: woocommerce
  */
 
@@ -277,4 +277,108 @@ function femis_track(WP_REST_Request $req) {
         ];
     }
     return new WP_REST_Response(['ok' => true, 'orders' => $out], 200);
+}
+
+/* ------------------------------------------------------------------ */
+/* Auto rebuild: when products change, ask GitHub to rebuild the site. */
+/* The GitHub token is entered in Settings → FEMIS Site (never in code)*/
+/* ------------------------------------------------------------------ */
+
+const FEMIS_REPO = 'femisbd/femis-store';
+
+function femis_request_rebuild($reason = 'products-changed') {
+    $token = trim((string) get_option('femis_github_token', ''));
+    if ($token === '') return new WP_Error('no_token', 'No GitHub token saved yet.');
+    $res = wp_remote_post('https://api.github.com/repos/' . FEMIS_REPO . '/dispatches', [
+        'timeout' => 15,
+        'headers' => [
+            'Authorization'        => 'Bearer ' . $token,
+            'Accept'               => 'application/vnd.github+json',
+            'X-GitHub-Api-Version' => '2022-11-28',
+            'User-Agent'           => 'FEMIS-Bridge',
+        ],
+        'body' => wp_json_encode(['event_type' => 'products-changed', 'client_payload' => ['reason' => $reason]]),
+    ]);
+    $code = is_wp_error($res) ? 0 : wp_remote_retrieve_response_code($res);
+    update_option('femis_last_rebuild', ['time' => time(), 'code' => $code, 'reason' => $reason], false);
+    if ($code !== 204) {
+        return new WP_Error('github', is_wp_error($res) ? $res->get_error_message() : 'GitHub answered ' . $code . ': ' . wp_remote_retrieve_body($res));
+    }
+    return true;
+}
+
+// Collect changes during one admin request and send one rebuild at the end of it.
+$GLOBALS['femis_rebuild_pending'] = false;
+function femis_mark_changed() { $GLOBALS['femis_rebuild_pending'] = true; }
+
+add_action('woocommerce_new_product', 'femis_mark_changed');
+add_action('woocommerce_update_product', 'femis_mark_changed');
+add_action('woocommerce_product_set_stock', 'femis_mark_changed');
+add_action('woocommerce_product_set_stock_status', 'femis_mark_changed');
+add_action('created_product_cat', 'femis_mark_changed');
+add_action('edited_product_cat', 'femis_mark_changed');
+foreach (['trashed_post', 'untrashed_post', 'deleted_post'] as $hook) {
+    add_action($hook, function ($post_id) {
+        if (get_post_type($post_id) === 'product') femis_mark_changed();
+    });
+}
+
+add_action('shutdown', function () {
+    if (empty($GLOBALS['femis_rebuild_pending'])) return;
+    // Orders placed by customers also change stock; only rebuild for those when stock runs out.
+    if (defined('REST_REQUEST') && REST_REQUEST && !is_user_logged_in()) return;
+    femis_request_rebuild('product saved');
+});
+
+// A sold-out product must disappear from "in stock" quickly, even when a customer's order caused it.
+add_action('woocommerce_product_set_stock_status', function ($product_id, $status) {
+    if ($status === 'outofstock') femis_request_rebuild('sold out');
+}, 10, 2);
+
+/* Settings page: Settings → FEMIS Site */
+
+add_action('admin_menu', function () {
+    add_options_page('FEMIS Site', 'FEMIS Site', 'manage_options', 'femis-site', 'femis_settings_page');
+});
+
+function femis_settings_page() {
+    if (!current_user_can('manage_options')) return;
+    $msg = '';
+    if (isset($_POST['femis_save']) && check_admin_referer('femis_site')) {
+        $tok = trim(sanitize_text_field(wp_unslash($_POST['femis_github_token'] ?? '')));
+        if ($tok !== '') update_option('femis_github_token', $tok, false);
+        $msg = 'Saved.';
+    }
+    if (isset($_POST['femis_rebuild']) && check_admin_referer('femis_site')) {
+        $r = femis_request_rebuild('button in WordPress');
+        $msg = is_wp_error($r) ? 'Could not start the update: ' . esc_html($r->get_error_message()) : 'Update started. The site will show the changes in about 3 minutes.';
+    }
+    $has = get_option('femis_github_token', '') !== '';
+    $last = get_option('femis_last_rebuild');
+    ?>
+    <div class="wrap">
+        <h1>FEMIS Site</h1>
+        <?php if ($msg) echo '<div class="notice notice-info"><p>' . esc_html($msg) . '</p></div>'; ?>
+        <p>femisbd.com is rebuilt automatically about 3 minutes after you add, edit, hide or delete a product. You can also start it by hand below.</p>
+        <form method="post">
+            <?php wp_nonce_field('femis_site'); ?>
+            <table class="form-table">
+                <tr>
+                    <th><label for="femis_github_token">GitHub token</label></th>
+                    <td>
+                        <input type="password" id="femis_github_token" name="femis_github_token" class="regular-text" autocomplete="off" placeholder="<?php echo $has ? 'Saved (hidden). Paste a new one to replace it.' : 'github_pat_…'; ?>">
+                        <p class="description">Fine-grained token for <?php echo esc_html(FEMIS_REPO); ?> with "Contents: Read and write". Status: <strong><?php echo $has ? 'saved' : 'not set'; ?></strong></p>
+                    </td>
+                </tr>
+            </table>
+            <p>
+                <button class="button button-primary" name="femis_save" value="1">Save</button>
+                <button class="button" name="femis_rebuild" value="1">Update the site now</button>
+            </p>
+        </form>
+        <?php if ($last) : ?>
+            <p class="description">Last update request: <?php echo esc_html(date_i18n('j M Y, g:i a', $last['time'])); ?> (<?php echo esc_html($last['reason']); ?>) — <?php echo $last['code'] === 204 ? 'accepted by GitHub' : 'failed, code ' . esc_html((string) $last['code']); ?></p>
+        <?php endif; ?>
+    </div>
+    <?php
 }
