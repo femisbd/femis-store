@@ -32,7 +32,7 @@ export const defaultSettings: Settings = {
   addOn: { enabled: true, name: "Gift box", note: "Arrives in the same parcel.", price: 200 },
   exchangeLine: "",
   policyText: "",
-  capiPurchaseOn: "confirmed",
+  capiPurchaseOn: "placed", // browser Purchase on the thank-you page (event id = order number)
 };
 
 export type Area = "khulna" | "dhaka" | "outside";
