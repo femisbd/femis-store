@@ -20,11 +20,11 @@ export default async function Home() {
             <Link href="/category/pre-order" className="text-link">Pre-order now</Link>
           </div>
         </div>
-        {/* TODO: replace this block with the real hero photo */}
         <div className="hero-art">
-          <div className="circle" aria-hidden="true" />
-          <div className="block" aria-hidden="true" />
-          <div className="tag">Hero photo — bridal clutch, model shot</div>
+          <picture>
+            <source srcSet="/brand/hero.webp" type="image/webp" />
+            <img src="/brand/hero.jpg" alt="Gold stone-embellished FEMIS clutch held with a white lace dress" width={600} height={600} fetchPriority="high" decoding="async" />
+          </picture>
         </div>
       </section>
 
