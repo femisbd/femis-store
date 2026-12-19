@@ -27,7 +27,7 @@ type WcProduct = {
   description: string;
   short_description: string;
   prices: { price: string; regular_price: string; currency_minor_unit: number };
-  images: { src: string; thumbnail: string; alt: string }[];
+  images: { id?: number; src: string; thumbnail: string; alt: string; name?: string }[];
   categories: WcTerm[];
   tags: WcTerm[];
   attributes: WcAttribute[];
@@ -80,6 +80,24 @@ const decode = (t: string) =>
     .replace(/&([a-z]+);/gi, (m, n) => NAMED[n.toLowerCase()] ?? m);
 const plain = (html: string) => decode(html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, "")).trim();
 
+// Which photo belongs to which colour. The owner names each photo after its colour, either in the
+// Alt Text or in the Title of the photo in WordPress Media ("Golden", "black", "blue1", "Rose gold ston").
+// Matching ignores capitals and punctuation; an exact name wins, otherwise a photo whose name starts
+// with the colour ("blue1" -> Blue). The first matching photo is used.
+const norm = (t: string) => decode(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function matchColourImages(colours: string[], images: { alt: string; name?: string }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  const labels = images.map((img) => [norm(img.alt), norm(img.name ?? "")].filter(Boolean));
+  for (const colour of colours) {
+    const c = norm(colour);
+    if (!c) continue;
+    let i = labels.findIndex((ls) => ls.some((l) => l === c));
+    if (i < 0) i = labels.findIndex((ls) => ls.some((l) => l.replace(/ /g, "").startsWith(c.replace(/ /g, ""))));
+    if (i >= 0) out[colour.trim().toLowerCase()] = i;
+  }
+  return out;
+}
+
 function toProduct(p: WcProduct, cats: Category[], links: Record<string, string[]>): Product | undefined {
   const cat = p.categories.map((c) => cats.find((k) => k.slug === c.slug)).find(Boolean);
   if (!cat) return undefined; // not in one of the shop's categories
@@ -88,14 +106,17 @@ function toProduct(p: WcProduct, cats: Category[], links: Record<string, string[
   const pre = hasTag(p, "pre-order");
   const advance = Number(attr(p, "advance")[0] ?? 0) || 0;
   // The Store API only tells the exact count when stock is low; otherwise say "in stock" without a number.
-  // A photo whose Alt Text in WordPress is a colour name ("Golden") is shown when that colour is chosen.
-  const colourImages: Record<string, number> = {};
-  p.images.forEach((img, i) => {
-    const key = (img.alt || "").trim().toLowerCase();
-    if (key && !(key in colourImages)) colourImages[key] = i;
+  // The same photo is often both the Product image and in the Gallery; show it once.
+  const seen = new Set<string>();
+  const images = p.images.filter((img) => {
+    const k = img.id ? `id${img.id}` : img.src;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
   });
-  const stock = !p.is_in_stock ? 0 : p.low_stock_remaining ?? Math.max(10, Math.min(p.add_to_cart?.maximum ?? 10, 99));
   const colours = attr(p, "colour");
+  const colourImages = matchColourImages(colours, images);
+  const stock = !p.is_in_stock ? 0 : p.low_stock_remaining ?? Math.max(10, Math.min(p.add_to_cart?.maximum ?? 10, 99));
   const sizes = attr(p, "size");
   return {
     slug: p.slug,
@@ -105,11 +126,12 @@ function toProduct(p: WcProduct, cats: Category[], links: Record<string, string[
     price,
     colours: colours.length ? colours : ["One colour"],
     sizes: sizes.length ? sizes : undefined,
-    images: p.images.map((i) => i.src),
+    images: images.map((i) => i.src),
     details: plain(p.short_description || p.description),
     stock,
     preorder: pre ? { shipDays: attr(p, "ship days")[0] ?? "", advance } : undefined,
     pairsWith: links[p.slug]?.[0] ?? attr(p, "pairs with")[0],
+    pairs: links[p.slug] ?? attr(p, "pairs with"),
     colourImages,
     bestseller: hasTag(p, "bestseller"),
     wcId: p.id,

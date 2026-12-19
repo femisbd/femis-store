@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/lib/pixel";
-import { deliverySummary, taka, whatsappLink } from "@/lib/config";
+import { deliverySummary, taka } from "@/lib/config";
 import type { Product } from "@/lib/products";
 import { useCart, useSettings } from "./cart-context";
+import { MessageButtons } from "./MessageButtons";
 import { Photo } from "./Photo";
 
 export function ProductBuy({ product, pair }: { product: Product; pair?: Product }) {
@@ -18,6 +19,17 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
   const [qty, setQty] = useState(1);
   const [sizeError, setSizeError] = useState(false);
   const sizeRef = useRef<HTMLDivElement>(null);
+  const ctaRef = useRef<HTMLButtonElement>(null);
+  const [showBar, setShowBar] = useState(false);
+
+  // Phones: the bottom bar slides up only after the main order button has scrolled out of view above.
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setShowBar(!e.isIntersecting && e.boundingClientRect.top < 0));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     track("ViewContent", { content_ids: [product.slug], content_type: "product", content_name: product.name, value: product.price, currency: "BDT" });
@@ -46,7 +58,10 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
     router.push("/checkout");
   }
 
-  const waText = `Hello FEMIS, I want to order: ${product.name} (${colour}${size ? `, size ${size}` : ""}), quantity ${qty}.`;
+  const waText = `Hello FEMIS, I want to order: ${product.name} (${colour}${size ? `, size ${size}` : ""}), quantity ${qty}. https://${config.domain}/product/${product.slug}/`;
+  const advance = (pre?.advance ?? 0) * qty;
+  const note = pre ? (advance > 0 ? <>মাত্র <b className="hi">{taka(advance)}</b> দিয়ে প্রি-অর্ডার করুন</> : "কোনো অ্যাডভান্স লাগবে না") : "পণ্য হাতে পেয়ে টাকা দিন";
+  const barNote = pre ? (advance > 0 ? `মাত্র ${taka(advance)} অ্যাডভান্স` : "কোনো অ্যাডভান্স নেই") : "Cash on delivery";
 
   return (
     <div className="buy">
@@ -80,39 +95,39 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
       {pre && (
         <div className="prebox">
           <div className="prebox-head caps"><span className="dot" aria-hidden="true" />How this pre-order works</div>
-          <div className="row-between"><span className="k">Expected to ship</span><span>{pre.shipDays} days after order</span></div>
+          <div className="prebox-row"><span className="k">Expected delivery</span><Arrow /><span><b className="hi">{pre.shipDays} days</b> after order</span></div>
           {pre.advance > 0 ? (
             <>
-              <div className="row-between"><span className="k">Advance by bKash</span><span>{taka(pre.advance * qty)}</span></div>
-              <div className="row-between"><span className="k">Pay on delivery</span><span>{taka((product.price - pre.advance) * qty)} + delivery</span></div>
+              <div className="prebox-row"><span className="k">Advance by bKash or Nagad</span><Arrow /><b className="hi">{taka(pre.advance * qty)}</b></div>
+              <div className="prebox-row"><span className="k">Pay on delivery</span><Arrow /><span><b className="hi">{taka((product.price - pre.advance) * qty)}</b> + delivery charge</span></div>
             </>
           ) : (
-            <div className="row-between"><span className="k">Advance</span><span>None. Pay on delivery.</span></div>
+            <>
+              <div className="prebox-row"><span className="k">Advance</span><Arrow /><b className="hi">None</b></div>
+              <div className="prebox-row"><span className="k">Pay on delivery</span><Arrow /><span><b className="hi">{taka(product.price * qty)}</b> + delivery charge</span></div>
+            </>
           )}
         </div>
       )}
 
       {soldOut ? (
         <button className="btn cta-full" disabled>Sold out</button>
-      ) : pre ? (
-        <div className="cta-row">
-          <Qty qty={qty} setQty={setQty} max={maxQty} />
-          <button className="btn grow" onClick={orderNow}>Pre-order now</button>
-        </div>
       ) : (
         <>
-          <div className="cta-row">
+          <div className="qty-row">
             <Qty qty={qty} setQty={setQty} max={maxQty} />
-            <button className="btn-outline grow" onClick={addToCart}>Add to cart</button>
+            <div className="qty-total" aria-live="polite">
+              <span className="caps muted">Total</span>
+              <span className="qty-sum">{taka(product.price * qty)}</span>
+              <span className="bn qty-note">{note}</span>
+            </div>
           </div>
-          <button className="btn cta-full" onClick={orderNow}>Order now · Cash on delivery</button>
-          <span className="bn" style={{ fontSize: 15, color: "var(--body)" }}>অর্ডার করতে কোনো অগ্রিম টাকা লাগবে না — পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন।</span>
+          <button className="btn-outline cta-full" onClick={addToCart}>Add to cart</button>
+          <button ref={ctaRef} className="btn cta-full cta-shine" onClick={orderNow}>{pre ? "Pre-order now" : "Order now"}<Arrow /></button>
         </>
       )}
 
-      <a href={whatsappLink(config, waText)} target="_blank" rel="noopener noreferrer" className="text-link" style={{ alignSelf: "flex-start" }}>
-        {soldOut ? "Ask about restock on WhatsApp" : "Or order on WhatsApp"}
-      </a>
+      <MessageButtons text={waText} label={soldOut ? "আবার কবে আসবে জানতে মেসেজ দিন" : "অথবা সরাসরি মেসেজে অর্ডার করুন"} />
 
       {!pre && !soldOut && (
         <ul className="assure">
@@ -124,7 +139,7 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
 
       {pair && (
         <div className="look">
-          <span className="caps">Complete the look</span>
+          <span className="caps">Make it a pair</span>
           <div className="look-row">
             <div className="look-img"><Photo src={pair.images[0]} alt={pair.name} label="Photo" sizes="64px" /></div>
             <div className="look-text">
@@ -147,9 +162,12 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
       </div>
 
       {!soldOut && (
-        <div className="glass mobile-bar mobile-bar-fixed">
-          <span style={{ fontSize: 17, whiteSpace: "nowrap" }}>{taka(product.price * qty)}</span>
-          <button className="btn" onClick={orderNow}>{pre ? "Pre-order now" : "Order now"}</button>
+        <div className={`glass mobile-bar mobile-bar-fixed${showBar ? " show" : ""}`} aria-hidden={!showBar}>
+          <div className="bar-price">
+            <span className="qty-sum">{taka(product.price * qty)}</span>
+            <span className="bn">{barNote}</span>
+          </div>
+          <button className="btn cta-shine" onClick={orderNow} tabIndex={showBar ? 0 : -1}>{pre ? "Pre-order now" : "Order now"}<Arrow /></button>
         </div>
       )}
     </div>
@@ -164,4 +182,8 @@ function Qty({ qty, setQty, max }: { qty: number; setQty: (n: number) => void; m
       <button aria-label="Increase quantity" onClick={() => setQty(Math.min(max, qty + 1))} disabled={qty >= max}>+</button>
     </div>
   );
+}
+
+function Arrow() {
+  return <svg className="arrow" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
 }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FEMIS Bridge
  * Description: Lets the femisbd.com storefront place cash-on-delivery orders in WooCommerce and look up order status. Prices, stock and delivery charges are always worked out here, never trusted from the browser.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires Plugins: woocommerce
  */
 
@@ -66,7 +66,10 @@ add_action('rest_api_init', function () {
 /* ------------------------------------------------------------------ */
 
 function femis_clean_phone($v) {
-    $v = preg_replace('/[\s\-]/', '', (string) $v);
+    // Bangla digits (০-৯) typed on a Bangla keyboard become English digits.
+    $v = strtr((string) $v, ['০' => '0', '১' => '1', '২' => '2', '৩' => '3', '৪' => '4', '৫' => '5', '৬' => '6', '৭' => '7', '৮' => '8', '৯' => '9']);
+    $v = preg_replace('/[^0-9+]/', '', $v);
+    if (strpos($v, '00880') === 0) $v = '+' . substr($v, 2);
     if (strpos($v, '+880') === 0) $v = '0' . substr($v, 4);
     if (strpos($v, '880') === 0 && strlen($v) === 13) $v = '0' . substr($v, 3);
     return $v;
@@ -115,12 +118,13 @@ function femis_place_order(WP_REST_Request $req) {
     $area    = sanitize_key($p['area'] ?? '');
     $note    = sanitize_textarea_field($p['note'] ?? '');
     $trx     = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($p['trxId'] ?? '')));
+    $method  = (($p['payMethod'] ?? '') === 'nagad') ? 'Nagad' : 'bKash';
     $add_on  = !empty($p['addOn']) && $s['add_on']['enabled'];
     $lines   = is_array($p['lines'] ?? null) ? $p['lines'] : [];
 
     $errors = [];
     if (mb_strlen(trim($name)) < 2) $errors['name'] = 'Please enter your full name.';
-    if (!femis_is_bd_mobile($phone)) $errors['phone'] = 'Enter an 11-digit mobile number starting with 01.';
+    if (!femis_is_bd_mobile($phone)) $errors['phone'] = 'সঠিক বাংলাদেশি মোবাইল নাম্বার দিন (যেমন 01712345678)।';
     if (mb_strlen(trim($address)) < 10) $errors['address'] = 'Please enter your full address with area and district.';
     if (!isset($s['areas'][$area])) $errors['area'] = 'Choose a delivery area.';
     if (!$lines) $errors['lines'] = 'Your cart is empty.';
@@ -166,7 +170,7 @@ function femis_place_order(WP_REST_Request $req) {
     }
 
     if ($advance > 0 && strlen($trx) < 6) {
-        return femis_fail(['trxId' => 'Enter the bKash transaction ID for the advance.']);
+        return femis_fail(['trxId' => 'সঠিক Transaction ID দিন।']);
     }
 
     $add_on_price = $add_on ? (float) $s['add_on']['price'] : 0;
@@ -223,6 +227,7 @@ function femis_place_order(WP_REST_Request $req) {
         $order->update_meta_data('_femis_advance', $advance);
         $order->update_meta_data('_femis_on_delivery', $on_delivery);
         if ($trx) $order->update_meta_data('_femis_trx_id', $trx);
+        if ($advance > 0) $order->update_meta_data('_femis_pay_method', $method);
         $order->update_meta_data('_ecomdrive_checkout_ip_snapshot', femis_client_ip());
 
         // Ad tracking, so server-side events (Ecomdrive / Meta) can match the buyer.
@@ -238,7 +243,7 @@ function femis_place_order(WP_REST_Request $req) {
         $order->save();
 
         if ($advance > 0) {
-            $order->add_order_note(sprintf('Pre-order advance ৳%s by bKash, transaction ID %s (check it before confirming). Collect ৳%s on delivery.', number_format($advance), $trx, number_format($on_delivery)));
+            $order->add_order_note(sprintf('Pre-order advance ৳%s by %s (Send Money to the personal number), transaction ID %s (check it before confirming). Collect ৳%s on delivery.', number_format($advance), $method, $trx, number_format($on_delivery)));
         }
         wc_reduce_stock_levels($order->get_id());
     } catch (Throwable $e) {

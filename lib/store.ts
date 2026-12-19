@@ -6,7 +6,8 @@
 // (wordpress/femis-bridge in this repo) re-checks prices and stock and creates the WooCommerce order.
 // Without NEXT_PUBLIC_WC_URL the site runs in DEMO MODE: orders are not sent anywhere.
 
-import type { CartLine, Coupon, Totals } from "./order";
+import type { CartLine, Coupon, PayMethod, Totals } from "./order";
+import { normalizePhone } from "./phone";
 import type { Area } from "./config";
 
 export const WC_URL = (process.env.NEXT_PUBLIC_WC_URL ?? "").replace(/\/+$/, "");
@@ -23,6 +24,7 @@ export type PlaceOrderInput = {
   address: string;
   note?: string;
   trxId?: string;
+  payMethod?: PayMethod;
   area: Area;
   addOn: boolean;
   coupon?: string;
@@ -33,6 +35,16 @@ export type PlaceOrderInput = {
 };
 
 export type PlacedOrder = { id: string; demo: boolean; totals: Pick<Totals, "total" | "advance" | "onDelivery"> };
+// What the thank-you page shows. Saved in the browser tab only (sessionStorage), never sent anywhere.
+export type ReceiptLine = { name: string; colour: string; size?: string; qty: number; lineTotal: number; image?: string; preorder: boolean };
+export type Receipt = PlacedOrder & {
+  name: string;
+  areaLabel: string;
+  payMethod?: PayMethod;
+  lines: ReceiptLine[];
+  money: Pick<Totals, "subtotal" | "addOn" | "delivery" | "discount" | "total" | "advance" | "onDelivery">;
+  shipDays?: string; // longest pre-order delivery time in the order, e.g. "15–20"
+};
 export type PlaceOrderResult = { ok: true; order: PlacedOrder } | { ok: false; errors: Record<string, string> };
 
 export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
@@ -48,10 +60,11 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       name: input.name,
-      phone: input.phone,
+      phone: normalizePhone(input.phone),
       address: input.address,
       note: input.note,
       trxId: input.trxId,
+      payMethod: input.payMethod,
       area: input.area,
       addOn: input.addOn,
       lines: input.lines.map(({ wcId, qty, colour, size }) => ({ wcId, qty, colour, size })),

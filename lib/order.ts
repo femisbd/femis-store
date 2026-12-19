@@ -1,5 +1,6 @@
 import { AREAS, deliveryCharge, type Area, type Settings } from "./config";
 import { findProduct, type Product } from "./products";
+import { isBdMobile, PHONE_ERROR } from "./phone";
 
 export type CartLine = { slug: string; colour: string; size?: string; qty: number };
 export type DetailedLine = CartLine & { key: string; product: Product; lineTotal: number };
@@ -64,20 +65,25 @@ export type OrderRequest = {
   area: Area;
   addOn: boolean;
   trxId?: string;
+  payMethod?: PayMethod;
   note?: string;
   coupon?: string;
   lines: CartLine[];
 };
 
-export const isBdMobile = (v: string) => /^01[3-9]\d{8}$/.test(v.replace(/[\s-]/g, ""));
+export type PayMethod = "bkash" | "nagad";
+export { isBdMobile };
+
+// bKash TrxIDs are 10 letters/digits, Nagad's 8; allow a little either way.
+export const isTrxId = (v: string) => /^[A-Za-z0-9]{8,12}$/.test(v.replace(/[\s-]/g, ""));
 
 export function validateOrder(o: OrderRequest, lines: DetailedLine[], t: Totals): Record<string, string> {
   const e: Record<string, string> = {};
-  if (!o.name || o.name.trim().length < 2) e.name = "Please enter your full name.";
-  if (!o.phone || !isBdMobile(o.phone)) e.phone = "Enter an 11-digit mobile number starting with 01.";
-  if (!o.address || o.address.trim().length < 10) e.address = "Please enter your full address with area and district.";
-  if (!AREAS.includes(o.area)) e.area = "Choose a delivery area.";
-  if (!lines.length) e.lines = "Your cart is empty.";
-  if (t.advance > 0 && (!o.trxId || o.trxId.trim().length < 6)) e.trxId = "Enter the bKash transaction ID for the advance.";
+  if (!o.name || o.name.trim().length < 2) e.name = "আপনার নাম লিখুন।";
+  if (!o.phone || !isBdMobile(o.phone)) e.phone = PHONE_ERROR;
+  if (!o.address || o.address.trim().length < 10) e.address = "এলাকা ও জেলাসহ সম্পূর্ণ ঠিকানা লিখুন।";
+  if (!AREAS.includes(o.area)) e.area = "ডেলিভারি এলাকা সিলেক্ট করুন।";
+  if (!lines.length) e.lines = "আপনার কার্ট খালি।";
+  if (t.advance > 0 && (!o.trxId || !isTrxId(o.trxId))) e.trxId = "সঠিক Transaction ID দিন।";
   return e;
 }

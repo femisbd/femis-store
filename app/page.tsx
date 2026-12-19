@@ -23,7 +23,7 @@ export default async function Home() {
         <div className="hero-art">
           <picture>
             <source srcSet="/brand/hero.webp" type="image/webp" />
-            <img src="/brand/hero.jpg" alt="Gold stone-embellished FEMIS clutch held with a white lace dress" width={600} height={600} fetchPriority="high" decoding="async" />
+            <img src="/brand/hero.jpg" alt="Gold stone half-moon FEMIS clutch held with an ivory lace bridal dress" width={900} height={1200} fetchPriority="high" decoding="async" />
           </picture>
         </div>
       </section>

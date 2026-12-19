@@ -26,10 +26,11 @@ export type Product = {
   details: string;
   stock: number; // ignored for pre-order products
   preorder?: { shipDays: string; advance: number }; // advance 0 = no advance needed
-  pairsWith?: string; // slug of the "Complete the look" product
+  pairsWith?: string; // slug of the first "Make it a pair" product
+  pairs?: string[]; // all linked product slugs (WooCommerce Cross-sells, then Upsells), in order
   bestseller?: boolean;
   wcId?: number; // WooCommerce product id (used at checkout)
-  colourImages?: Record<string, number>; // lower-case colour name -> index in images (from each photo's Alt Text)
+  colourImages?: Record<string, number>; // lower-case colour name -> index in images (from each photo's Alt Text or Title)
   variations?: { id: number; attributes: { name: string; value: string }[] }[];
 };
 
@@ -37,7 +38,7 @@ const SHOE_SIZES = ["36", "37", "38", "39", "40"];
 const DETAILS = "[MATERIAL, SIZE, STRAP, CLOSURE AND WHAT FITS INSIDE]";
 
 function p(x: Omit<Product, "images" | "details" | "colours" | "categoryName"> & Partial<Product>): Product {
-  return { images: [], details: DETAILS, colours: ["Colour 1", "Colour 2", "Colour 3"], categoryName: categories.find((c) => c.slug === x.category)?.name ?? "", ...x };
+  return { images: [], details: DETAILS, colours: ["Colour 1", "Colour 2", "Colour 3"], categoryName: categories.find((c) => c.slug === x.category)?.name ?? "", pairs: x.pairsWith ? [x.pairsWith] : [], ...x };
 }
 
 const sampleProducts: Product[] = [

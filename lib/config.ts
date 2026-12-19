@@ -7,6 +7,7 @@ export type Settings = {
   bkashNumber: string;
   facebookUrl: string;
   instagramUrl: string;
+  messengerUrl: string; // m.me link of the Facebook page
   delivery: { areas: DeliveryArea[]; freeOver: number };
   addOn: { enabled: boolean; name: string; note: string; price: number };
   exchangeLine: string; // one-line promise shown near the order button
@@ -21,11 +22,12 @@ export const defaultSettings: Settings = {
   bkashNumber: "01824193404", // bKash personal, Send Money
   facebookUrl: "https://www.facebook.com/femisbd",
   instagramUrl: "https://www.instagram.com/femisbd",
+  messengerUrl: "https://m.me/femisbd",
   delivery: {
     areas: [
-      { id: "khulna", label: "Inside Khulna city", bn: "খুলনা সিটির ভিতরে", charge: 80 },
-      { id: "dhaka", label: "Inside Dhaka city", bn: "ঢাকা সিটির ভিতরে", charge: 130 },
-      { id: "outside", label: "Outside Dhaka city", bn: "ঢাকা সিটির বাইরে", charge: 150 },
+      { id: "khulna", label: "Inside Khulna city", bn: "খুলনা সিটির ভিতরে", short: "খুলনা সিটি", charge: 80 },
+      { id: "dhaka", label: "Inside Dhaka city", bn: "ঢাকা সিটির ভিতরে", short: "ঢাকা সিটি", charge: 130 },
+      { id: "outside", label: "Outside Dhaka city", bn: "ঢাকা সিটির বাইরে", short: "ঢাকার বাইরে", charge: 150 },
     ],
     freeOver: 3000,
   },
@@ -36,7 +38,7 @@ export const defaultSettings: Settings = {
 };
 
 export type Area = "khulna" | "dhaka" | "outside";
-export type DeliveryArea = { id: Area; label: string; bn: string; charge: number };
+export type DeliveryArea = { id: Area; label: string; bn: string; short: string; charge: number };
 export const AREAS: Area[] = ["khulna", "dhaka", "outside"];
 
 export function deliveryCharge(s: Settings, area: Area, subtotal: number): number {
@@ -45,7 +47,7 @@ export function deliveryCharge(s: Settings, area: Area, subtotal: number): numbe
 }
 
 // "৳80 inside Khulna city, ৳130 inside Dhaka city, ৳150 outside Dhaka city"
-export const deliverySummary = (s: Settings) => s.delivery.areas.map((a) => `${taka(a.charge)} ${a.label.toLowerCase()}`).join(", ");
+export const deliverySummary = (s: Settings) => s.delivery.areas.map((a) => `${taka(a.charge)} ${a.label.charAt(0).toLowerCase()}${a.label.slice(1)}`).join(", ");
 
 export function whatsappLink(s: Settings, message: string): string {
   const base = s.whatsappNumber ? `https://wa.me/88${s.whatsappNumber}` : "https://wa.me/";

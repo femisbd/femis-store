@@ -39,7 +39,7 @@ export function Footer() {
         </div>
         <div className="footer-base">
           <span>© FEMIS · {config.domain}</span>
-          <span>Cash on delivery · bKash</span>
+          <span>Cash on delivery · bKash · Nagad</span>
         </div>
       </div>
     </footer>
