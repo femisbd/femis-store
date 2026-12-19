@@ -5,10 +5,10 @@ export type Category = { slug: string; name: string; group: "clutches" | "purses
 
 export const categories: Category[] = [
   // image: a photo in public/brand; without one, the tile uses the first product photo of the category.
-  { slug: "party-clutch", name: "Party Clutch", group: "clutches", intro: "Statement clutches for parties, dinners and nights out." },
+  { slug: "party-clutch", name: "Party Clutch", group: "clutches", image: "/brand/cat-party-clutch.jpg", intro: "Statement clutches for parties, dinners and nights out." },
   { slug: "bridal-clutch", name: "Bridal Clutch", group: "clutches", image: "/brand/cat-bridal-clutch.jpg", intro: "Stone, pearl and crystal clutches made for the wedding day and every event around it." },
   { slug: "embroidery-clutch", name: "Embroidery Clutch", group: "clutches", image: "/brand/cat-embroidery-clutch.jpg", intro: "Hand-finished embroidery, beads and threadwork for a softer kind of sparkle." },
-  { slug: "purse", name: "Purse", group: "purses", intro: "Evening purses that hold your phone, keys and lipstick in style." },
+  { slug: "purse", name: "Purse", group: "purses", image: "/brand/cat-purse.jpg", intro: "Evening purses that hold your phone, keys and lipstick in style." },
   { slug: "heels", name: "Heels", group: "shoes", intro: "Heels to match your clutch, from wedding nights to dinner parties." },
   { slug: "slippers", name: "Slippers", group: "shoes", intro: "Flat and embellished slippers for long celebrations." },
   { slug: "sneakers", name: "Sneakers", group: "shoes", intro: "Comfortable sneakers with a dressed-up finish." },
