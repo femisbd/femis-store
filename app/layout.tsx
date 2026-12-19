@@ -13,6 +13,8 @@ import "@fontsource/hind-siliguri/bengali-500.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://femisbd.com"),
+  openGraph: { siteName: "FEMIS", type: "website", locale: "en_BD" },
   title: { default: "FEMIS — Clutches, purses and shoes", template: "%s — FEMIS" },
   description: "Clutches, purses and shoes for weddings, parties and every evening in between. Delivery across Bangladesh with cash on delivery.",
 };

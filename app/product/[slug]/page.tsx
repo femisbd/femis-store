@@ -19,7 +19,15 @@ export async function generateStaticParams() {
 export async function generateMetadata(props: PageProps<"/product/[slug]">): Promise<Metadata> {
   const { slug } = await props.params;
   const product = findProduct((await getCatalog()).products, slug);
-  return { title: product?.name ?? "Not found" };
+  if (!product) return { title: "Not found" };
+  const how = product.preorder ? `Pre-order now, ships in ${product.preorder.shipDays || "a few"} days.` : "Ready to ship, cash on delivery.";
+  const description = `৳${product.price.toLocaleString("en-IN")} · ${how} ${product.details}`.replace(/\s+/g, " ").trim().slice(0, 200);
+  return {
+    title: product.name,
+    description,
+    alternates: { canonical: `/product/${product.slug}/` },
+    openGraph: { title: `${product.name} — FEMIS`, description, url: `/product/${product.slug}/` },
+  };
 }
 
 export default async function ProductPage(props: PageProps<"/product/[slug]">) {
