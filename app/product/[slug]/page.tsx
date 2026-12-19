@@ -45,7 +45,7 @@ export default async function ProductPage(props: PageProps<"/product/[slug]">) {
         </nav>
       </div>
       <section className="wrap product">
-        <Gallery images={product.images} name={product.name} />
+        <Gallery images={product.images} name={product.name} colourImages={product.colourImages} />
         <ProductBuy product={product} pair={pair} />
       </section>
       <section className="wrap related">

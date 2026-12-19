@@ -28,6 +28,7 @@ export type Product = {
   pairsWith?: string; // slug of the "Complete the look" product
   bestseller?: boolean;
   wcId?: number; // WooCommerce product id (used at checkout)
+  colourImages?: Record<string, number>; // lower-case colour name -> index in images (from each photo's Alt Text)
   variations?: { id: number; attributes: { name: string; value: string }[] }[];
 };
 

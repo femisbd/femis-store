@@ -74,7 +74,7 @@ const hasTag = (p: WcProduct, slug: string) => p.tags.some((t) => t.slug === slu
 const plain = (html: string) =>
   html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
 
-function toProduct(p: WcProduct, cats: Category[]): Product | undefined {
+function toProduct(p: WcProduct, cats: Category[], links: Record<string, string[]>): Product | undefined {
   const cat = p.categories.map((c) => cats.find((k) => k.slug === c.slug)).find(Boolean);
   if (!cat) return undefined; // not in one of the shop's categories
   const minor = p.prices.currency_minor_unit ?? 0;
@@ -82,6 +82,12 @@ function toProduct(p: WcProduct, cats: Category[]): Product | undefined {
   const pre = hasTag(p, "pre-order");
   const advance = Number(attr(p, "advance")[0] ?? 0) || 0;
   // The Store API only tells the exact count when stock is low; otherwise say "in stock" without a number.
+  // A photo whose Alt Text in WordPress is a colour name ("Golden") is shown when that colour is chosen.
+  const colourImages: Record<string, number> = {};
+  p.images.forEach((img, i) => {
+    const key = (img.alt || "").trim().toLowerCase();
+    if (key && !(key in colourImages)) colourImages[key] = i;
+  });
   const stock = !p.is_in_stock ? 0 : p.low_stock_remaining ?? Math.max(10, Math.min(p.add_to_cart?.maximum ?? 10, 99));
   const colours = attr(p, "colour");
   const sizes = attr(p, "size");
@@ -97,11 +103,24 @@ function toProduct(p: WcProduct, cats: Category[]): Product | undefined {
     details: plain(p.short_description || p.description),
     stock,
     preorder: pre ? { shipDays: attr(p, "ship days")[0] ?? "", advance } : undefined,
-    pairsWith: attr(p, "pairs with")[0],
+    pairsWith: links[p.slug]?.[0] ?? attr(p, "pairs with")[0],
+    colourImages,
     bestseller: hasTag(p, "bestseller"),
     wcId: p.id,
     variations: p.variations.map((v) => ({ id: v.id, attributes: v.attributes })),
   };
+}
+
+// "Complete the look": WooCommerce → Product data → Linked Products (Cross-sells first, then Upsells),
+// published by the FEMIS Bridge plugin. Missing endpoint (older plugin) = no links, not a failed build.
+async function getLinks(): Promise<Record<string, string[]>> {
+  try {
+    const res = await fetchWithRetry(`${WC_URL}/wp-json/femis/v1/links`, 2);
+    const data = (await res.json()) as { links?: Record<string, string[]> };
+    return data.links ?? {};
+  } catch {
+    return {};
+  }
 }
 
 let cached: Promise<Catalog> | undefined;
@@ -109,7 +128,7 @@ let cached: Promise<Catalog> | undefined;
 export function getCatalog(): Promise<Catalog> {
   if (!WC_URL) return Promise.resolve(sampleCatalog); // demo mode
   cached ??= (async () => {
-    const [wcCats, wcProducts] = await Promise.all([getAll<WcCategory>("products/categories"), getAll<WcProduct>("products")]);
+    const [wcCats, wcProducts, links] = await Promise.all([getAll<WcCategory>("products/categories"), getAll<WcProduct>("products"), getLinks()]);
     // Keep the shop's own category order and grouping; take names from WooCommerce.
     const categories: Category[] = knownCategories
       .map((k) => {
@@ -117,7 +136,7 @@ export function getCatalog(): Promise<Catalog> {
         return found ? { ...k, name: found.name } : undefined;
       })
       .filter((c): c is Category => !!c);
-    const products = wcProducts.filter((p) => p.is_purchasable).map((p) => toProduct(p, categories)).filter((p): p is Product => !!p);
+    const products = wcProducts.filter((p) => p.is_purchasable).map((p) => toProduct(p, categories, links)).filter((p): p is Product => !!p);
     return { categories, products };
   })();
   return cached;

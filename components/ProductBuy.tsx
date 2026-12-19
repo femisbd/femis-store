@@ -60,7 +60,7 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
         <span className="caps">Colour: {colour}</span>
         <div className="opt-row" role="group" aria-label="Colour">
           {product.colours.map((c) => (
-            <button key={c} className="opt-btn" aria-pressed={colour === c} onClick={() => setColour(c)}>{c}</button>
+            <button key={c} className="opt-btn" aria-pressed={colour === c} onClick={() => { setColour(c); window.dispatchEvent(new CustomEvent("femis:colour", { detail: c })); }}>{c}</button>
           ))}
         </div>
       </div>

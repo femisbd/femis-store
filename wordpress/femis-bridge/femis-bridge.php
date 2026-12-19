@@ -2,7 +2,7 @@
 /**
  * Plugin Name: FEMIS Bridge
  * Description: Lets the femisbd.com storefront place cash-on-delivery orders in WooCommerce and look up order status. Prices, stock and delivery charges are always worked out here, never trusted from the browser.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires Plugins: woocommerce
  */
 
@@ -47,6 +47,11 @@ add_action('rest_api_init', function () {
     register_rest_route('femis/v1', '/order', [
         'methods'             => 'POST',
         'callback'            => 'femis_place_order',
+        'permission_callback' => '__return_true',
+    ]);
+    register_rest_route('femis/v1', '/links', [
+        'methods'             => 'GET',
+        'callback'            => 'femis_links',
         'permission_callback' => '__return_true',
     ]);
     register_rest_route('femis/v1', '/track', [
@@ -381,4 +386,25 @@ function femis_settings_page() {
         <?php endif; ?>
     </div>
     <?php
+}
+
+/* ------------------------------------------------------------------ */
+/* GET /wp-json/femis/v1/links : "Complete the look" for each product */
+/* From Product data → Linked Products: Cross-sells first, then Upsells */
+/* ------------------------------------------------------------------ */
+
+function femis_links() {
+    $out = [];
+    $ids = wc_get_products(['status' => 'publish', 'limit' => -1, 'return' => 'ids']);
+    foreach ($ids as $id) {
+        $p = wc_get_product($id);
+        if (!$p) continue;
+        $slugs = [];
+        foreach (array_merge($p->get_cross_sell_ids(), $p->get_upsell_ids()) as $lid) {
+            $l = wc_get_product($lid);
+            if ($l && $l->get_status() === 'publish' && $l->get_id() !== $p->get_id()) $slugs[] = $l->get_slug();
+        }
+        if ($slugs) $out[$p->get_slug()] = array_values(array_unique($slugs));
+    }
+    return new WP_REST_Response(['ok' => true, 'links' => $out], 200);
 }
