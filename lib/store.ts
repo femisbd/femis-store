@@ -41,7 +41,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     await new Promise((r) => setTimeout(r, 600));
     return { ok: true, order: { id: `DEMO-${Date.now().toString().slice(-5)}`, demo: true, totals } };
   }
-  const res = await fetch(`${WC_URL}/wp-json/femis/v1/order`, {
+  let res: Response;
+  try {
+    res = await fetch(`${WC_URL}/wp-json/femis/v1/order`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -56,10 +58,16 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
       tracking: input.tracking,
       uid: input.uid,
     }),
-  });
+    });
+  } catch {
+    return { ok: false, errors: { form: "No internet connection reached our order system. Please check your connection and try again, or order on WhatsApp." } };
+  }
   const data = (await res.json().catch(() => null)) as PlaceOrderResult | null;
-  if (!data) return { ok: false, errors: { form: "We could not send your order. Please try again." } };
-  return data;
+  if (data?.ok === true) return data;
+  // Field errors from the order system (wrong phone, empty cart…) are shown next to the fields.
+  if (data && data.ok === false && data.errors && Object.keys(data.errors).length) return data;
+  // Anything else (order system switched off, server error, no internet): never fail silently.
+  return { ok: false, errors: { form: "We could not place your order right now. Please try again in a minute, or order on WhatsApp and we will confirm it for you." } };
 }
 
 export async function checkCoupon(_code: string, _subtotal: number, _phone: string): Promise<({ ok: boolean; message?: string } & Partial<Coupon>) | null> {
