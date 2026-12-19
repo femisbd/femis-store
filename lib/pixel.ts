@@ -8,10 +8,32 @@ declare global {
 
 export const PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "";
 
+// Events fired before the pixel has started (a product page sends ViewContent as soon as it
+// appears, before the pixel loader runs) wait here and are sent right after "init".
+const pending: [string, Record<string, unknown>, string | undefined][] = [];
+let ready = false;
+
+function send(event: string, params: Record<string, unknown>, eventId?: string) {
+  if (eventId) window.fbq!("track", event, params, { eventID: eventId });
+  else window.fbq!("track", event, params);
+}
+
 export function track(event: string, params?: Record<string, unknown>, eventId?: string) {
-  if (!PIXEL_ID || typeof window === "undefined" || !window.fbq) return;
-  if (eventId) window.fbq("track", event, params ?? {}, { eventID: eventId });
-  else window.fbq("track", event, params ?? {});
+  if (!PIXEL_ID || typeof window === "undefined") return;
+  if (!ready || !window.fbq) {
+    pending.push([event, params ?? {}, eventId]);
+    return;
+  }
+  send(event, params ?? {}, eventId);
+}
+
+// Called by MetaPixel once the pixel is initialised.
+export function pixelReady() {
+  ready = true;
+  while (pending.length) {
+    const [e, p, id] = pending.shift()!;
+    send(e, p, id);
+  }
 }
 
 function cookie(name: string): string | undefined {

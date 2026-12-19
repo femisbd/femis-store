@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { PIXEL_ID, rememberClick } from "@/lib/pixel";
+import { PIXEL_ID, pixelReady, rememberClick } from "@/lib/pixel";
 
 // Loads the Meta Pixel on store pages (never in the admin) and sends a PageView on every page change.
 export function MetaPixel() {
@@ -35,6 +35,7 @@ export function MetaPixel() {
       }
     }
     window.fbq?.("track", "PageView");
+    pixelReady();
   }, [pathname, isAdmin]);
 
   return null;
