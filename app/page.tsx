@@ -34,12 +34,19 @@ export default async function Home() {
           <Link href="/category/all" className="text-link">View all</Link>
         </div>
         <div className="grid">
-          {categories.map((c) => (
+          {categories.map((c) => {
+            const items = products.filter((p) => p.category === c.slug);
+            const src = c.image ?? items.find((p) => p.images[0])?.images[0];
+            return (
             <Link key={c.slug} href={`/category/${c.slug}`} className="tile">
-              <div className="tile-img"><Photo alt={c.name} label="Category photo" /></div>
+              <div className="tile-img">
+                <Photo src={src} alt={c.name} label={items.length ? c.name : "Coming soon"} sizes="(max-width: 760px) 50vw, 25vw" />
+                {!items.length && src && <span className="tile-soon">Coming soon</span>}
+              </div>
               <div className="tile-label"><span>{c.name}</span><span aria-hidden="true">→</span></div>
             </Link>
-          ))}
+            );
+          })}
           <Link href="/category/pre-order" className="tile">
             <div className="tile-pre"><span className="dot" aria-hidden="true" /><span>Reserve the next arrivals</span></div>
             <div className="tile-label"><span>Pre-order</span><span aria-hidden="true">→</span></div>

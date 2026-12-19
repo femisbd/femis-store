@@ -136,12 +136,11 @@ export function getCatalog(): Promise<Catalog> {
   cached ??= (async () => {
     const [wcCats, wcProducts, links] = await Promise.all([getAll<WcCategory>("products/categories"), getAll<WcProduct>("products"), getLinks()]);
     // Keep the shop's own category order and grouping; take names from WooCommerce.
-    const categories: Category[] = knownCategories
-      .map((k) => {
-        const found = wcCats.find((c) => c.slug === k.slug);
-        return found ? { ...k, name: found.name } : undefined;
-      })
-      .filter((c): c is Category => !!c);
+    // All shop categories are always shown; WooCommerce leaves out empty ones, so names fall back to ours.
+    const categories: Category[] = knownCategories.map((k) => {
+      const found = wcCats.find((c) => c.slug === k.slug);
+      return found ? { ...k, name: decode(found.name) } : k;
+    });
     const products = wcProducts.filter((p) => p.is_purchasable).map((p) => toProduct(p, categories, links)).filter((p): p is Product => !!p);
     return { categories, products };
   })();

@@ -1,16 +1,17 @@
 // Product types and helpers. The real catalogue comes from the database (lib/catalog.ts).
 // The SAMPLE data below is used only in demo mode, when the Supabase settings are missing.
 
-export type Category = { slug: string; name: string; group: "clutches" | "purses" | "shoes" };
+export type Category = { slug: string; name: string; group: "clutches" | "purses" | "shoes"; image?: string; intro?: string };
 
 export const categories: Category[] = [
-  { slug: "party-clutch", name: "Party Clutch", group: "clutches" },
-  { slug: "bridal-clutch", name: "Bridal Clutch", group: "clutches" },
-  { slug: "embroidery-clutch", name: "Embroidery Clutch", group: "clutches" },
-  { slug: "purse", name: "Purse", group: "purses" },
-  { slug: "heels", name: "Heels", group: "shoes" },
-  { slug: "slippers", name: "Slippers", group: "shoes" },
-  { slug: "sneakers", name: "Sneakers", group: "shoes" },
+  // image: a photo in public/brand; without one, the tile uses the first product photo of the category.
+  { slug: "party-clutch", name: "Party Clutch", group: "clutches", intro: "Statement clutches for parties, dinners and nights out." },
+  { slug: "bridal-clutch", name: "Bridal Clutch", group: "clutches", image: "/brand/cat-bridal-clutch.jpg", intro: "Stone, pearl and crystal clutches made for the wedding day and every event around it." },
+  { slug: "embroidery-clutch", name: "Embroidery Clutch", group: "clutches", image: "/brand/cat-embroidery-clutch.jpg", intro: "Hand-finished embroidery, beads and threadwork for a softer kind of sparkle." },
+  { slug: "purse", name: "Purse", group: "purses", intro: "Evening purses that hold your phone, keys and lipstick in style." },
+  { slug: "heels", name: "Heels", group: "shoes", intro: "Heels to match your clutch, from wedding nights to dinner parties." },
+  { slug: "slippers", name: "Slippers", group: "shoes", intro: "Flat and embellished slippers for long celebrations." },
+  { slug: "sneakers", name: "Sneakers", group: "shoes", intro: "Comfortable sneakers with a dressed-up finish." },
 ];
 
 export type Product = {
@@ -65,21 +66,20 @@ export const isAvailable = (x: Product) => !!x.preorder || x.stock > 0;
 
 export type Listing = { slug: string; title: string; intro: string; products: Product[] };
 
-const groups: Record<string, { title: string; filter: (x: Product, c: Catalog) => boolean }> = {
-  all: { title: "All pieces", filter: () => true },
-  clutches: { title: "Clutches", filter: (x, c) => c.categories.find((k) => k.slug === x.category)?.group === "clutches" },
-  purses: { title: "Purses", filter: (x, c) => c.categories.find((k) => k.slug === x.category)?.group === "purses" },
-  shoes: { title: "Shoes", filter: (x, c) => c.categories.find((k) => k.slug === x.category)?.group === "shoes" },
-  "pre-order": { title: "Pre-order", filter: (x) => !!x.preorder },
+const groups: Record<string, { title: string; intro: string; filter: (x: Product, c: Catalog) => boolean }> = {
+  all: { title: "All pieces", intro: "Every FEMIS clutch, purse and shoe, ready to ship or on pre-order.", filter: () => true },
+  clutches: { title: "Clutches", intro: "Party, bridal and embroidered clutches for every celebration.", filter: (x, c) => c.categories.find((k) => k.slug === x.category)?.group === "clutches" },
+  purses: { title: "Purses", intro: "Evening purses that hold your phone, keys and lipstick in style.", filter: (x, c) => c.categories.find((k) => k.slug === x.category)?.group === "purses" },
+  shoes: { title: "Shoes", intro: "Heels, slippers and sneakers to finish the look.", filter: (x, c) => c.categories.find((k) => k.slug === x.category)?.group === "shoes" },
+  "pre-order": { title: "Pre-order", intro: "Reserve new arrivals before they land. Delivery time and advance are shown on each piece.", filter: (x) => !!x.preorder },
 };
 
 export const listingSlugs = (c: Catalog) => [...Object.keys(groups), ...c.categories.map((k) => k.slug)];
 
 export function getListing(c: Catalog, slug: string): Listing | undefined {
-  const intro = "[ONE LINE ABOUT THIS COLLECTION]";
   const g = groups[slug];
-  if (g) return { slug, title: g.title, intro, products: c.products.filter((x) => g.filter(x, c)) };
+  if (g) return { slug, title: g.title, intro: g.intro, products: c.products.filter((x) => g.filter(x, c)) };
   const k = c.categories.find((x) => x.slug === slug);
-  if (k) return { slug, title: k.name, intro, products: c.products.filter((x) => x.category === slug) };
+  if (k) return { slug, title: k.name, intro: k.intro ?? "", products: c.products.filter((x) => x.category === slug) };
   return undefined;
 }
