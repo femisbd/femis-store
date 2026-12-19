@@ -66,7 +66,7 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
   return (
     <div className="buy">
       <div className="buy-head">
-        {pre ? <span className="badge badge-pre badge-static">Pre-order</span> : <span className="badge badge-line badge-static">{soldOut ? "Sold out" : "Ready to ship"}</span>}
+        {pre ? <span className="badge badge-pre badge-static buy-badge">Pre-order</span> : <span className="badge badge-line badge-static buy-badge">{soldOut ? "Sold out" : "Ready to ship"}</span>}
         <h1 className="buy-title">{product.name}</h1>
         <span className="price">{taka(product.price)}</span>
       </div>
@@ -74,9 +74,17 @@ export function ProductBuy({ product, pair }: { product: Product; pair?: Product
       <div className="opt">
         <span className="caps">Colour: {colour}</span>
         <div className="opt-row" role="group" aria-label="Colour">
-          {product.colours.map((c) => (
-            <button key={c} className="opt-btn" aria-pressed={colour === c} onClick={() => { setColour(c); window.dispatchEvent(new CustomEvent("femis:colour", { detail: c })); }}>{c}</button>
-          ))}
+          {product.colours.map((c) => {
+            // A colour whose photo is known shows a small picture of it next to the name.
+            const k = product.colourImages?.[c.toLowerCase()];
+            const img = k !== undefined ? product.images[k] : undefined;
+            return (
+              <button key={c} className={`opt-btn${img ? " opt-photo" : ""}`} aria-pressed={colour === c} onClick={() => { setColour(c); window.dispatchEvent(new CustomEvent("femis:colour", { detail: c })); }}>
+                {img && <span className="opt-img"><Photo src={img} alt="" sizes="40px" /></span>}
+                {c}
+              </button>
+            );
+          })}
         </div>
       </div>
 

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { bnDigits, taka } from "@/lib/config";
 import { useCart, useSettings } from "./cart-context";
 
@@ -15,10 +15,22 @@ const NAV = [
 
 export function AnnouncementBar() {
   const { delivery } = useSettings();
+  // Computers show every message side by side; phones show one line at a time, changing every few seconds.
+  const messages: { text: string; bn: boolean }[] = [
+    ...(delivery.freeOver > 0 ? [{ text: `Free delivery over ${taka(delivery.freeOver)}`, bn: false }] : []),
+    { text: `ডেলিভারি ${delivery.areas.map((a) => `${a.short} ৳${bnDigits(a.charge)}`).join(" · ")}`, bn: true },
+  ];
+  const [on, setOn] = useState(0);
+  useEffect(() => {
+    if (messages.length < 2) return;
+    const id = setInterval(() => setOn((n) => (n + 1) % messages.length), 4000);
+    return () => clearInterval(id);
+  }, [messages.length]);
   return (
     <div className="announce">
-      <span className="bn">ডেলিভারি {delivery.areas.map((a) => `${a.bn} ৳${bnDigits(a.charge)}`).join(" · ")}</span>
-      {delivery.freeOver > 0 && <span>Free delivery over {taka(delivery.freeOver)}</span>}
+      {messages.map((m, i) => (
+        <span key={i} className={`${m.bn ? "bn " : ""}announce-msg${i === on ? " on" : ""}`}>{m.text}</span>
+      ))}
     </div>
   );
 }

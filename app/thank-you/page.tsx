@@ -63,7 +63,7 @@ export default function ThankYouPage() {
   }
 
   return (
-    <Shell>
+    <Shell footer="mini">
       <section className="ty">
         <div className="ty-head">
           <span className="ty-tick" aria-hidden="true">
@@ -74,7 +74,7 @@ export default function ThankYouPage() {
           {order && (
             <p className="ty-no">
               <span className="muted">Order no.</span> <b className="hi">#{order.id}</b>
-              <button type="button" className="co-copy bn" onClick={copy}>{copied ? "কপি হয়েছে" : "কপি"}</button>
+              <button type="button" className="co-copy" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
             </p>
           )}
         </div>
@@ -87,6 +87,9 @@ export default function ThankYouPage() {
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg>
           <span>২৪ ঘণ্টার মধ্যে আমরা ফোন করে অর্ডার কনফার্ম করব। ফোনটা কাছে রাখুন।</span>
         </div>
+
+        <MessageButtons label="দ্রুত কনফার্ম করতে মেসেজ দিন" text={order ? `Hello FEMIS, I just placed order #${order.id}. Please confirm it.` : "Hello FEMIS, I just placed an order. Please confirm it."} />
+
 
         {order && (lines.length > 0 || money) && (
           <div className="ty-card">
@@ -133,8 +136,6 @@ export default function ThankYouPage() {
             ))}
           </ol>
         </div>
-
-        <MessageButtons label="দ্রুত কনফার্ম করতে মেসেজ দিন" text={order ? `Hello FEMIS, I just placed order #${order.id}. Please confirm it.` : "Hello FEMIS, I just placed an order. Please confirm it."} />
 
         <div className="ty-actions">
           <Link href="/track" className="btn">Track your order</Link>

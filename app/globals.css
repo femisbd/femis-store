@@ -459,3 +459,96 @@ textarea.input { padding: 14px 16px; min-height: 96px; resize: vertical; line-he
   .prebox-row { gap: 8px; }
 }
 .btn.bn, .btn-sm.bn, .btn-outline.bn { letter-spacing: 0; text-transform: none; }
+
+/* ---- Compact pass (Dec 2026): less scrolling on phones ---- */
+.gallery-main .dots { display: none; }
+.gallery-badge { display: none; z-index: 2; }
+.opt-photo { display: inline-flex; align-items: center; gap: 10px; padding: 4px 14px 4px 4px; min-height: 48px; }
+.opt-photo .opt-img { position: relative; width: 38px; height: 38px; flex: none; overflow: hidden; background: var(--tone); }
+.opt-photo[aria-pressed="true"] { background: var(--tone); color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); font-weight: 500; }
+.co-address { min-height: 72px; overflow: hidden; }
+.mini-foot a { color: var(--muted); }
+
+@media (max-width: 760px) {
+  /* one announcement line at a time */
+  .announce { padding: 8px 16px; min-height: 36px; align-items: center; }
+  .announce-msg { display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .announce-msg.on { display: block; animation: femis-fade 0.4s ease; }
+  @keyframes femis-fade { from { opacity: 0; } to { opacity: 1; } }
+
+  /* product page: photo + colours on the first screen */
+  .crumbs-wrap { display: none; }
+  .product { padding-top: 12px; gap: 18px; padding-bottom: 72px; }
+  .gallery { margin: 0 -24px; gap: 0; flex-basis: calc(100% + 48px); }
+  .gallery-main { aspect-ratio: 1 / 1; touch-action: pan-y; }
+  .gallery .thumbs { display: none; }
+  .gallery-main .dots { display: flex; position: absolute; left: 0; right: 0; bottom: 12px; justify-content: center; gap: 7px; z-index: 2; pointer-events: none; }
+  .gallery-main .dots span { width: 7px; height: 7px; border-radius: 50%; background: rgba(251, 249, 246, 0.65); box-shadow: 0 0 0 1px rgba(10, 16, 51, 0.15); transition: background 0.2s, transform 0.2s; }
+  .gallery-main .dots span.on { background: var(--navy); transform: scale(1.15); }
+  .gallery-badge { display: inline-block; }
+  .buy { gap: 20px; }
+  .buy-badge { display: none; }
+  .buy-head { gap: 4px; }
+  .buy-title { font-size: 28px; line-height: 1.12; }
+  .price { font-size: 20px; }
+  .opt { gap: 8px; }
+  .opt-btn { min-height: 42px; padding: 0 14px; }
+  .opt-photo { padding: 3px 12px 3px 3px; min-height: 44px; }
+  .opt-photo .opt-img { width: 36px; height: 36px; }
+}
+
+@media (max-width: 860px) {
+  /* checkout */
+  .co-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .co { gap: 12px; padding-top: 12px; align-items: stretch; }
+  .co-summary { gap: 10px; }
+  .co-toggle { min-height: 50px; }
+  .co-free { gap: 8px; }
+  .freebar { padding: 10px 12px; gap: 7px; }
+  .freebar-text { font-size: 15px; }
+  .co-nudge { padding: 8px 10px; gap: 10px; }
+  .co-nudge .sum-img { width: 38px; height: 46px; }
+  .co-nudge .btn-sm { min-height: 36px; padding: 0 12px; }
+  .co-form { gap: 12px; }
+  .co-card { padding: 14px; gap: 12px; }
+  .co-card .field { gap: 5px; }
+  .co-card .field label { font-size: 14px; }
+  .co-card .input { min-height: 48px; padding: 0 14px; }
+  .co-card textarea.input { padding: 11px 14px; min-height: 70px; }
+  .co-area-title { font-size: 15px; }
+  .co-area { min-height: 54px; gap: 0; font-size: 14px; padding: 6px 4px; line-height: 1.35; }
+  .co-pay-title { font-size: 17px; }
+  .co-pay-sub { font-size: 14px; }
+  .co-methods .co-method { min-height: 42px; }
+  .co-num { font-size: 18px; }
+  .co-send { font-size: 14px; }
+  .co-addon { padding: 11px 14px; font-size: 15px; }
+  .co-totals { gap: 4px; font-size: 15px; }
+  .co-grand { font-size: 18px; padding-top: 8px; }
+  .co-submit .btn { min-height: 54px; }
+  .co-callnote { font-size: 13px; }
+  .co-foot { display: none; }
+  .mixed-note { font-size: 13px; padding: 10px 12px; }
+
+  /* thank-you */
+  .ty { padding: 24px 16px 40px; gap: 12px; }
+  .ty-head { gap: 2px; }
+  .ty-tick { width: 44px; height: 44px; }
+  .ty-tick svg { width: 22px; height: 22px; }
+  .ty-title { font-size: 32px; padding-top: 6px; }
+  .ty-sub { font-size: 15px; }
+  .ty-no { font-size: 15px; }
+  .ty-call { padding: 12px 14px; font-size: 15px; }
+  .ty-card { padding: 14px; gap: 10px; }
+  .ty-items { gap: 10px; }
+  .ty-items .sum-img { width: 44px; height: 55px; }
+  .ty-items .co-item-name { font-size: 17px; }
+  .ty-steps { gap: 12px; }
+  .ty-steps div > b { font-size: 15px; }
+  .ty-steps div > span { font-size: 14px; line-height: 1.5; }
+  .ty-num { width: 24px; height: 24px; font-size: 12px; }
+  .ty-steps::before { left: 12px; }
+  .ty-actions .btn { min-height: 50px; }
+  .ty-follow { padding-top: 10px; }
+  .msg-btn { min-height: 44px; }
+}

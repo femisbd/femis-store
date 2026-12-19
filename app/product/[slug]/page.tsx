@@ -45,7 +45,7 @@ export default async function ProductPage(props: PageProps<"/product/[slug]">) {
 
   return (
     <Shell>
-      <div className="wrap" style={{ paddingTop: 48 }}>
+      <div className="wrap crumbs-wrap" style={{ paddingTop: 48 }}>
         <nav aria-label="Breadcrumb" className="crumbs">
           <Link href="/">Home</Link><span aria-hidden="true">/</span>
           <Link href={`/category/${product.category}`}>{product.categoryName}</Link><span aria-hidden="true">/</span>
@@ -53,7 +53,8 @@ export default async function ProductPage(props: PageProps<"/product/[slug]">) {
         </nav>
       </div>
       <section className="wrap product">
-        <Gallery images={product.images} name={product.name} colourImages={product.colourImages} />
+        <Gallery images={product.images} name={product.name} colourImages={product.colourImages}
+          badge={product.preorder ? { text: "Pre-order", pre: true } : !product.preorder && product.stock <= 0 ? { text: "Sold out", pre: false } : { text: "Ready to ship", pre: false }} />
         <ProductBuy product={product} pair={pair} />
       </section>
       <section className="wrap related">

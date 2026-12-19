@@ -231,7 +231,8 @@ export default function CheckoutPage() {
                   <input id="phone" className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX" value={form.phone} onChange={set("phone")} onBlur={phoneBlur} aria-invalid={!!errors.phone} />
                 </Field>
                 <Field id="address" label="সম্পূর্ণ ঠিকানা" error={errors.address}>
-                  <textarea id="address" className="input" autoComplete="street-address" placeholder="বাসা, রোড, এলাকা, থানা, জেলা" value={form.address} onChange={set("address")} aria-invalid={!!errors.address} />
+                  <textarea id="address" className="input co-address" rows={2} autoComplete="street-address" placeholder="বাসা, রোড, এলাকা, থানা, জেলা" value={form.address} onChange={set("address")} aria-invalid={!!errors.address}
+                    onInput={(e) => { const el = e.currentTarget; el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; }} />
                 </Field>
 
                 <div className="field">
@@ -262,9 +263,9 @@ export default function CheckoutPage() {
                   <div className="co-number">
                     <span>
                       <strong className="co-num">{config.bkashNumber}</strong>
-                      <button type="button" className="co-copy bn" onClick={copyNumber}>{copied ? "কপি হয়েছে" : "কপি"}</button>
+                      <button type="button" className="co-copy" onClick={copyNumber}>{copied ? "Copied" : "Copy"}</button>
                     </span>
-                    <span className="bn co-send">{method.name}-এ Send Money করুন</span>
+                    <span className="co-send">Send Money</span>
                   </div>
                   <Field id="trxId" label="Transaction ID" error={errors.trxId}>
                     <input id="trxId" className="input co-trx" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder={pay === "bkash" ? "যেমন 8N7A6D5K4J" : "যেমন 7AB3XY9K"} value={form.trxId} onChange={set("trxId")} aria-invalid={!!errors.trxId} />
@@ -277,7 +278,7 @@ export default function CheckoutPage() {
               {config.addOn.enabled && (
                 <label className="co-addon bn">
                   <input type="checkbox" checked={addOn} onChange={(e) => setAddOn(e.target.checked)} />
-                  <span className="grow">{config.addOn.name} যোগ করুন <span className="muted">· {config.addOn.note}</span></span>
+                  <span className="grow">{config.addOn.name} যোগ করুন</span>
                   <span>+ {taka(config.addOn.price)}</span>
                 </label>
               )}
@@ -308,7 +309,7 @@ export default function CheckoutPage() {
         )}
       </main>
 
-      <div className="mini-foot">
+      <div className="mini-foot co-foot">
         <span>© FEMIS · {config.domain}</span>
         {config.whatsappNumber && <span>WhatsApp {config.whatsappNumber}</span>}
       </div>

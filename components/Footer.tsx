@@ -45,3 +45,15 @@ export function Footer() {
     </footer>
   );
 }
+
+// One short line, for pages where the full footer is only extra scrolling (thank-you page).
+export function MiniFooter() {
+  const config = useSettings();
+  return (
+    <footer className="mini-foot">
+      <span>© FEMIS · {config.domain}</span>
+      {config.whatsappNumber && <span>WhatsApp {config.whatsappNumber}</span>}
+      <Link href="/policy">Exchange and refund</Link>
+    </footer>
+  );
+}
