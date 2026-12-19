@@ -69,10 +69,16 @@ async function getAll<T>(path: string): Promise<T[]> {
 }
 
 const attr = (p: WcProduct, name: string) =>
-  p.attributes.find((a) => a.name.trim().toLowerCase() === name)?.terms.map((t) => t.name.trim()).filter(Boolean) ?? [];
+  p.attributes.find((a) => decode(a.name).trim().toLowerCase() === name)?.terms.map((t) => decode(t.name).trim()).filter(Boolean) ?? [];
 const hasTag = (p: WcProduct, slug: string) => p.tags.some((t) => t.slug === slug);
-const plain = (html: string) =>
-  html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim();
+// WordPress sends text with HTML entities (&#8217; for ', &amp; for &); turn them back into characters.
+const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", hellip: "…" };
+const decode = (t: string) =>
+  t
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&([a-z]+);/gi, (m, n) => NAMED[n.toLowerCase()] ?? m);
+const plain = (html: string) => decode(html.replace(/<br\s*\/?>/gi, "\n").replace(/<\/p>/gi, "\n").replace(/<[^>]+>/g, "")).trim();
 
 function toProduct(p: WcProduct, cats: Category[], links: Record<string, string[]>): Product | undefined {
   const cat = p.categories.map((c) => cats.find((k) => k.slug === c.slug)).find(Boolean);
@@ -93,7 +99,7 @@ function toProduct(p: WcProduct, cats: Category[], links: Record<string, string[
   const sizes = attr(p, "size");
   return {
     slug: p.slug,
-    name: p.name,
+    name: decode(p.name),
     category: cat.slug,
     categoryName: cat.name,
     price,
